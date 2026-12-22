@@ -1,0 +1,217 @@
+"""Pytest tests for the simulation engine using a dummy grant-if-free algorithm."""
+
+from typing import Dict, List
+
+import pytest
+
+from app.models import (
+    SimulationConfig,
+    Process,
+    Resource,
+    Step,
+    AlgorithmName,
+    EventType,
+)
+from app.engine import SimulationEngine
+from app.algorithms.base import (
+    BaseDeadlockAlgorithm,
+    Decision,
+    DecisionType,
+    AlgorithmContext,
+)
+
+
+class GrantIfFreeAlgorithm(BaseDeadlockAlgorithm):
+    """Dummy algorithm: grants a request if the resource has free instances,
+    otherwise tells the process to wait. Never aborts or preempts."""
+
+    name = "grant_if_free"
+    description = "Grants if resource has free instances, otherwise waits."
+    breaks_coffman_condition = "None"
+
+    def on_request(self, ctx: AlgorithmContext) -> Decision:
+        if ctx.resource_allocated_count < ctx.resource_instances:
+            return Decision(type=DecisionType.GRANT, message="free")
+        return Decision(type=DecisionType.WAIT, message="full")
+
+    def on_release(self, process_id: str, resource_id: str, tick: int) -> None:
+        pass
+
+    def on_tick(self, tick: int, waiting: Dict[str, str]) -> List[str]:
+        return []
+
+
+def make_config() -> SimulationConfig:
+    return SimulationConfig(
+        processes=[
+            Process(
+                id="p1",
+                name="P1",
+                priority=0,
+                timestamp=0,
+                arrival_tick=0,
+                plan=[Step(resource_id="r1", hold_ticks=2)],
+            ),
+            Process(
+                id="p2",
+                name="P2",
+                priority=0,
+                timestamp=0,
+                arrival_tick=0,
+                plan=[Step(resource_id="r1", hold_ticks=2)],
+            ),
+        ],
+        resources=[
+            Resource(id="r1", name="R1", instances=1, order=0),
+        ],
+        algorithm=AlgorithmName.WAIT_DIE,
+        max_ticks=50,
+        seed=42,
+    )
+
+def test_engine_runs_and_completes():
+    """Both processes should finish with grant-if-free on a single-instance resource."""
+    config = make_config()
+    engine = SimulationEngine(config)
+    engine.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result = engine.run()
+
+    assert result.stopped_reason == "completed"
+    assert all(s.finished for s in result.process_stats.values())
+    assert result.total_deadlocks == 0
+
+
+def test_engine_records_logs():
+    """Logs should contain REQUEST, GRANT, RELEASE, and FINISH events."""
+    config = make_config()
+    engine = SimulationEngine(config)
+    engine.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result = engine.run()
+
+    event_types = {e.type for e in result.logs}
+    assert EventType.REQUEST in event_types
+    assert EventType.GRANT in event_types
+    assert EventType.RELEASE in event_types
+    assert EventType.FINISH in event_types
+
+
+def test_engine_records_snapshots():
+    """A snapshot should be recorded every tick."""
+    config = make_config()
+    engine = SimulationEngine(config)
+    engine.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result = engine.run()
+
+    assert len(result.snapshots) == result.total_ticks
+    for snap in result.snapshots:
+        assert snap.tick >= 0
+        assert isinstance(snap.nodes, list)
+        assert isinstance(snap.request_edges, list)
+        assert isinstance(snap.hold_edges, list)
+
+
+def test_determinism_with_seed():
+    """Two runs with the same seed should produce identical results."""
+    config1 = make_config()
+    config2 = make_config()
+
+    engine1 = SimulationEngine(config1)
+    engine1.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result1 = engine1.run()
+
+    engine2 = SimulationEngine(config2)
+    engine2.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result2 = engine2.run()
+
+    assert result1.simulation_id != result2.simulation_id
+    assert result1.total_ticks == result2.total_ticks
+    assert result1.stopped_reason == result2.stopped_reason
+    assert result1.total_events == result2.total_events
+    assert [e.type for e in result1.logs] == [e.type for e in result2.logs]
+
+
+def test_per_process_stats():
+    """Each process should have stats tracking requests, grants, and completion."""
+    config = make_config()
+    engine = SimulationEngine(config)
+    engine.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result = engine.run()
+
+    p1_stats = result.process_stats["p1"]
+    p2_stats = result.process_stats["p2"]
+
+    assert p1_stats.finished is True
+    assert p2_stats.finished is True
+    assert p1_stats.requests_made >= 1
+    assert p2_stats.requests_made >= 1
+    assert p1_stats.grants_received >= 1
+    assert p2_stats.grants_received >= 1
+
+
+def test_process_with_arrival_tick():
+    """A process arriving later should not execute before its arrival_tick."""
+    config = SimulationConfig(
+        processes=[
+            Process(
+                id="p1",
+                name="P1",
+                timestamp=0,
+                arrival_tick=0,
+                plan=[Step(resource_id="r1", hold_ticks=1)],
+            ),
+            Process(
+                id="p2",
+                name="P2",
+                timestamp=1,
+                arrival_tick=10,
+                plan=[Step(resource_id="r1", hold_ticks=1)],
+            ),
+        ],
+        resources=[Resource(id="r1", name="R1", instances=1, order=0)],
+        algorithm=AlgorithmName.WAIT_DIE,
+        max_ticks=50,
+        seed=42,
+    )
+    engine = SimulationEngine(config)
+    engine.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result = engine.run()
+
+    assert result.stopped_reason == "completed"
+    assert result.process_stats["p2"].finished is True
+    assert result.process_stats["p2"].finish_tick is not None
+    assert result.process_stats["p2"].finish_tick >= 10
+
+
+def test_no_deadlock_with_grant_if_free():
+    """Grant-if-free should never produce a deadlock on non-circular plans."""
+    config = SimulationConfig(
+        processes=[
+            Process(
+                id="p1",
+                name="P1",
+                timestamp=0,
+                arrival_tick=0,
+                plan=[Step(resource_id="r1", hold_ticks=1), Step(resource_id="r2", hold_ticks=1)],
+            ),
+            Process(
+                id="p2",
+                name="P2",
+                timestamp=0,
+                arrival_tick=0,
+                plan=[Step(resource_id="r2", hold_ticks=1), Step(resource_id="r1", hold_ticks=1)],
+            ),
+        ],
+        resources=[
+            Resource(id="r1", name="R1", instances=1, order=0),
+            Resource(id="r2", name="R2", instances=1, order=0),
+        ],
+        algorithm=AlgorithmName.WAIT_DIE,
+        max_ticks=100,
+        seed=42,
+    )
+    engine = SimulationEngine(config)
+    engine.algorithm = GrantIfFreeAlgorithm(seed=42)
+    result = engine.run()
+
+    assert result.stopped_reason in ("completed", "max_ticks", "livelock")
+    assert result.total_deadlocks == 0
