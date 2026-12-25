@@ -4,14 +4,15 @@ An interactive, web-based laboratory for studying **deadlock prevention algorith
 
 ![Simulator](docs/screenshots/simulator.png)
 
-> Screenshot: the Simulator view (headless capture, no run loaded yet). See [Screenshots](#screenshots) for how to capture Compare/Learn shots too.
+> Screenshot: the Simulator view running the default Wait-Die workload (`p1`, `p2` contending on `r1`). See [Screenshots](#screenshots) for Compare, Parameters, and Learn captures.
 
 ## Features
 
 - **Simulator** — editable processes/resources/plans, nine algorithms with per-algorithm parameters, React Flow resource-allocation graph, playback controls (play/pause, step, scrub, speed), per-process status table, and a filterable event log.
 - **Stream live** — optionally stream a run tick-by-tick over WebSocket (`/api/ws/simulate`) instead of the one-shot REST call, with a live tick counter.
 - **Compare** — multi-select algorithms (default: all 9), pick a preset workload, run them head-to-head: Recharts bar charts (aborts, avg waiting time, throughput, starvation), a radar overview, a sortable metrics table, and an auto-generated *"Best algorithm for this workload"* card with a one-line, tie-aware reason.
-- **Learn** — the four Coffman conditions, plus a card per algorithm (rule, which condition it breaks, pros/cons, worked example) with a mini animation each and condition filtering.
+- **Parameters** — empirically tests parameter combinations across all 9 algorithms for the active workload (`POST /api/optimize-params`), highlights the top pick, lets you filter between tunable and structural algorithms, and applies recommended settings with one click (*Apply & Simulate*).
+- **Learn** — visual guide to reading the RAG (safe state vs circular wait, deadlock/livelock/starvation), the four Coffman conditions with condition filtering, and a card per algorithm (rule, which condition it breaks, pros/cons, worked example) with a mini animation each.
 - **Save run history** — persist any finished Simulator run to SQLite (`Save run` button) via `/api/history`.
 - **Export** — event log as CSV, comparison results as CSV, and a printable PDF report (browser print dialog → "Save as PDF").
 - **Keyboard** — `Space` toggles play/pause in the Simulator (ignored while typing in form fields).
@@ -47,6 +48,8 @@ cd backend
 python -m venv .venv
 # Windows: .venv\Scripts\activate    |    POSIX: source .venv/bin/activate
 pip install -r requirements.txt
+# Optional — install test & coverage dependencies
+pip install -r requirements-dev.txt
 uvicorn app.main:app --reload        # http://localhost:8000
 ```
 
@@ -70,7 +73,7 @@ npm run dev                          # http://localhost:5173, proxies /api to :8
 ```mermaid
 flowchart LR
     subgraph Browser["Browser (React + Vite, :5173)"]
-        UI["Simulator / Compare / Learn pages"]
+        UI["Simulator / Compare / Parameters / Learn"]
         Store["Zustand store<br/>(config, playback, results)"]
         RF["React Flow canvas<br/>+ Recharts"]
         UI --- Store
@@ -136,27 +139,29 @@ Per run: total aborts, average/max waiting time, throughput (finished ÷ ticks),
 | `GET /api/presets` | Preset workloads. |
 | `POST /api/simulate` | Run one simulation → `{result, metrics}`. |
 | `POST /api/compare` | Run several algorithms on one workload → per-algorithm entries (metrics + stopped reason). |
+| `POST /api/optimize-params` | Empirically test and recommend parameters across all 9 algorithms for the active workload. |
 | `POST /api/history` · `GET /api/history?limit=` · `GET/DELETE /api/history/{id}` | Save, list (newest first), fetch and delete runs in SQLite. Metrics are recomputed server-side if omitted. |
 | `WS /api/ws/simulate` | Send a `SimulationConfig`; receive one `snapshot` message per tick, then a final `complete` message with result + metrics. Invalid configs get an `error` message and close code 1008. |
 
 ## Screenshots
 
-Captured with a headless browser against the dev servers. To add or refresh shots: start both servers (`npm run dev` at the root), open <http://localhost:5173>, run a preset, and save captures into `docs/screenshots/`:
+Captured with headless Chrome (`1600×1000`) against the live dev servers:
 
-| View | File | Status |
+| View | File | Preview |
 | --- | --- | --- |
 | Simulator | `docs/screenshots/simulator.png` | ![Simulator](docs/screenshots/simulator.png) |
-| Compare | `docs/screenshots/compare.png` | _pending capture_ — run `network_socket_dma_contention` with all 9 algorithms selected |
-| Learn | `docs/screenshots/learn.png` | _pending capture_ — expand *Wound-Wait* for a representative card |
+| Compare | `docs/screenshots/compare.png` | ![Compare](docs/screenshots/compare.png) |
+| Parameters | `docs/screenshots/parameters.png` | ![Parameters](docs/screenshots/parameters.png) |
+| Learn | `docs/screenshots/learn.png` | ![Learn](docs/screenshots/learn.png) |
 
 ## Testing
 
 ```bash
-# Backend — pytest (86 tests) + coverage (report in backend/htmlcov/, coverage.xml)
+# Backend — pytest (97 tests collected; install requirements-dev.txt first) + coverage
 cd backend && python -m pytest tests -q --cov=app --cov-report=term-missing --cov-report=html
 
-# Frontend — Vitest + Testing Library (store actions, Compare/Learn components,
-# error boundary, keyboard shortcut, export helpers, API client)
+# Frontend — Vitest + Testing Library (9 test files, 69 tests: store actions,
+# Compare/Learn/Simulator components, error boundary, keyboard shortcut, export helpers, API client)
 cd frontend && npm test -- --run
 
 # Or from the repo root
@@ -165,7 +170,7 @@ npm run test:backend:cov
 npm run test:frontend
 ```
 
-Backend coverage is **95%** overall (`app/models.py`, `app/routers/history.py`, and `app/metrics.py` at 100%). The edge-case suite (`tests/test_edge_cases.py`) pins the tricky behaviours: empty workloads, structural validation (unknown resources / duplicate ids → 422, not 500), equal timestamps (Wait-Die dies-and-retries, Wound-Wait waits), 1-instance vs multi-instance resources, repeated resources in one plan, and late arrivals not tripping livelock detection.
+Backend coverage is **85%** overall (`app/metrics.py` and `app/routers/history.py` at 100%, `app/models.py` and `app/rag.py` at 99%). Note: 11 assertions in `tests/test_event_reasons.py` currently fail (`86 passed, 11 failed`) against the latest log wording. The edge-case suite (`tests/test_edge_cases.py`) pins the tricky behaviours: empty workloads, structural validation (unknown resources / duplicate ids → 422, not 500), equal timestamps (Wait-Die dies-and-retries, Wound-Wait waits), 1-instance vs multi-instance resources, repeated resources in one plan, and late arrivals not tripping livelock detection.
 
 ## Project structure
 
@@ -173,7 +178,11 @@ Backend coverage is **95%** overall (`app/models.py`, `app/routers/history.py`, 
 DeadLock Lab/
 ├── run_all.sh / run_all.ps1     # start both servers
 ├── package.json                 # root orchestration scripts (npm run dev, test:*)
+├── docs/screenshots/            # README screenshots (simulator, compare, parameters, learn)
 ├── backend/
+│   ├── pyproject.toml           # package metadata + FastAPI Cloud entrypoint (`app.main:app`)
+│   ├── requirements.txt         # runtime dependencies
+│   ├── requirements-dev.txt     # test/dev dependencies (pytest, pytest-cov, httpx)
 │   ├── app/
 │   │   ├── main.py              # FastAPI app + lifespan (history tables)
 │   │   ├── engine.py            # tick engine, aborts/preemptions/restarts
@@ -183,14 +192,14 @@ DeadLock Lab/
 │   │   ├── models.py            # Pydantic schemas + workload validation
 │   │   ├── db.py                # SQLAlchemy/SQLite history store
 │   │   └── routers/             # simulate, history (REST), stream (WebSocket)
-│   └── tests/                   # 86 pytest tests (algorithms, engine, API, edges, history, ws)
+│   └── tests/                   # 97 pytest tests (algorithms, engine, API, edges, history, ws)
 └── frontend/
     └── src/
-        ├── pages/               # SimulatorPage, ComparePage, LearnPage (+ tests)
-        ├── components/          # layout, simulator canvas, ui primitives, ErrorBoundary
+        ├── pages/               # SimulatorPage, ComparePage, ParametersPage, LearnPage (+ tests)
+        ├── components/          # layout (Header, Layout), simulator canvas & playback, ui primitives, ErrorBoundary
         ├── store/simStore.ts    # Zustand store: config, playback, runs
         ├── api/client.ts        # REST + history + WebSocket streaming client
-        └── lib/                 # keyboard shortcuts, CSV/PDF export, utils
+        └── lib/                 # keyboard shortcuts, CSV/PDF export, tooltips, utils
 ```
 
 ## Tech stack
