@@ -39,12 +39,15 @@ interface Algo {
   name: string;
   tagline: string;
   rule: string;
+  analogy: string;
+  steps: string[];
   breaks: ConditionId[];
   breaksLabel: string;
   pros: string[];
   cons: string[];
   example: string;
   useCase: string;
+  note?: string;
   accent: string;
 }
 
@@ -63,8 +66,8 @@ const COFFMAN: {
     icon: Shield,
     color: "#2563eb",
     simple: "Only one process can use a resource at a time.",
-    analogy: "A single printer — two jobs can't print on the same sheet together.",
-    fix: "Share read-only access or queue jobs.",
+    analogy: "A single printer — two jobs can't print on the same sheet at the same time.",
+    fix: "Share read-only access when safe, or queue exclusive jobs.",
   },
   {
     id: "hold_and_wait",
@@ -72,26 +75,26 @@ const COFFMAN: {
     icon: Brain,
     color: "#d97706",
     simple: "A process keeps one lock while waiting for another.",
-    analogy: "Holding the fork and waiting for someone to pass the knife.",
-    fix: "Grab all locks at once, or drop yours if denied.",
+    analogy: "Holding the fork while waiting for someone to pass the knife.",
+    fix: "Grab all needed locks at once, or release yours if a request is denied.",
   },
   {
     id: "no_preemption",
     name: "No Preemption",
     icon: Zap,
     color: "#ea580c",
-    simple: "Locks can't be taken away — holders must finish first.",
-    analogy: "You can't snatch the car keys from someone still driving.",
-    fix: "Allow higher-priority tasks to reclaim a lock.",
+    simple: "Locks can't be taken away — holders must finish and release them first.",
+    analogy: "You can't take the car keys from someone who is still driving.",
+    fix: "Allow higher-priority tasks to reclaim a lock (with safe rollback).",
   },
   {
     id: "circular_wait",
     name: "Circular Wait",
     icon: GitBranch,
     color: "#dc2626",
-    simple: "A closed loop where each process waits on the next.",
-    analogy: "A waits for B, B waits for C, C waits for A — nobody moves.",
-    fix: "Always request resources in strict order (1 → 2 → 3).",
+    simple: "A closed loop where each process waits for a resource held by the next.",
+    analogy: "A waits for B, B waits for C, and C waits for A — nobody can move.",
+    fix: "Force every process to request resources in strict order (1 → 2 → 3).",
   },
 ];
 
@@ -101,119 +104,239 @@ const ALGORITHMS: Algo[] = [
   {
     id: "wait_die",
     name: "Wait-Die",
-    tagline: "Old waits · Young restarts",
+    tagline: "Older waits · Younger restarts",
     accent: "#2563eb",
-    rule: "If a resource is busy: the older process waits; the younger one aborts ('dies') and retries with its original timestamp.",
+    rule: "Each process gets a timestamp when it starts (smaller number = older). When a resource is busy: an older requester waits, while a younger requester aborts ('dies') and restarts later with its original timestamp.",
+    analogy: "Like a polite line by ticket number: earlier tickets may wait for a table; later tickets leave and come back later without losing their original ticket.",
+    steps: [
+      "If the resource is free, grant it immediately.",
+      "If busy and the requester is older (smaller timestamp), let it wait.",
+      "If busy and the requester is younger (larger timestamp) or same age, abort it and retry later keeping the same timestamp.",
+    ],
     breaks: ["hold_and_wait"],
     breaksLabel: "Hold and Wait",
-    pros: ["No forced rollback of other tasks", "Older processes never get aborted", "Zero starvation for long-running work"],
-    cons: ["Younger tasks may restart repeatedly", "Wasted work on every abort"],
-    example: "P1 (ts=1) holds R1. P2 (ts=5) asks for R1 → P2 is younger, so it dies and retries later.",
-    useCase: "Batch jobs and databases where older tasks should finish first.",
+    pros: [
+      "Never forcibly aborts another running process",
+      "Older tasks keep their original timestamp and never starve",
+      "Simple non-preemptive age rule",
+    ],
+    cons: [
+      "Younger tasks may abort and restart repeatedly under contention",
+      "Restarts waste work already completed",
+    ],
+    example: "P1 (ts=1, older) holds R1. P2 (ts=5, younger) asks for R1 → P2 is younger, so it dies and retries later with ts=5.",
+    useCase: "Batch jobs and databases where older transactions should finish undisturbed.",
+    note: "Classic textbooks also note Wait-Die prevents cycles (Circular Wait) because waits only point from older tasks to younger ones, making a loop impossible.",
   },
   {
     id: "wound_wait",
     name: "Wound-Wait",
-    tagline: "Old preempts · Young waits",
+    tagline: "Older preempts · Younger waits",
     accent: "#7c3aed",
-    rule: "Mirror of Wait-Die: if an older process needs a lock held by a younger one, it preempts ('wounds') the younger task; otherwise it waits.",
+    rule: "The preemptive mirror of Wait-Die (smaller timestamp = older). When a resource is busy: an older requester preempts ('wounds') the younger holder so it aborts and restarts; a younger (or same-age) requester simply waits.",
+    analogy: "A senior surgeon gets the operating room right away if a junior procedure is using it; a junior waits until the senior finishes.",
+    steps: [
+      "If the resource is free, grant it immediately.",
+      "If busy and the requester is older than a holder, preempt ('wound') that younger holder so it restarts with its original timestamp.",
+      "If busy and the requester is younger (or same age), let it wait.",
+    ],
     breaks: ["hold_and_wait"],
     breaksLabel: "Hold and Wait",
-    pros: ["Oldest processes never wait", "Fewer aborts than Wait-Die overall", "Good for priority/age-based fairness"],
-    cons: ["Preempted holders lose progress", "Younger tasks may wait longer"],
+    pros: [
+      "Oldest processes never wait",
+      "Often causes fewer repeated aborts than Wait-Die",
+      "Predictable age-based fairness",
+    ],
+    cons: [
+      "Wounded holders lose progress and have to restart",
+      "Younger tasks may wait longer when older tasks keep arriving",
+    ],
     example: "P1 (ts=1) requests R1 held by P2 (ts=5) → P1 wounds P2; P2 restarts and P1 moves forward.",
-    useCase: "Systems where critical or older tasks can't afford to wait.",
+    useCase: "Systems where urgent or older tasks cannot afford to sit waiting behind newer work.",
+    note: "Like Wait-Die, Wound-Wait mathematically prevents circular wait cycles because wait edges only ever point from younger tasks to older ones.",
   },
   {
     id: "no_wait",
     name: "No-Wait",
     tagline: "Free → take · Busy → abort",
     accent: "#dc2626",
-    rule: "Never wait in a queue. If the requested resource is busy, immediately drop everything you hold and restart.",
+    rule: "Never wait in a queue. If the requested resource is free, grant it right away; if it is busy, immediately abort, release all held locks, and restart after a short delay.",
+    analogy: "Trying a coffee shop door — if every seat is full, you immediately leave and try again later instead of standing in line.",
+    steps: [
+      "If the resource is free, grant it immediately.",
+      "If the resource is busy, abort immediately (no waiting).",
+      "Release every held resource and retry later.",
+    ],
     breaks: ["hold_and_wait"],
     breaksLabel: "Hold and Wait",
-    pros: ["Impossible to deadlock", "Zero waiting time", "Simplest rule to implement"],
-    cons: ["Most aborts under heavy load", "Can thrash or livelock with retries"],
-    example: "P2 holds R2 and wants busy R1 → P2 aborts right away and frees R2 for others.",
-    useCase: "Low-contention workloads where conflicts are rare.",
+    pros: [
+      "Impossible to deadlock because nothing ever waits",
+      "Zero queue waiting time",
+      "Simplest rule to implement and reason about",
+    ],
+    cons: [
+      "High abort and restart rate under heavy contention",
+      "Retries can waste CPU or cause livelock when many tasks collide",
+    ],
+    example: "P2 holds R2 and requests busy R1 → P2 aborts right away, freeing R2 so other tasks can make progress.",
+    useCase: "Low-contention workloads with short hold times where conflicts are rare.",
   },
   {
     id: "conservative_2pl",
     name: "Conservative 2PL",
-    tagline: "Take everything or nothing",
+    tagline: "All locks upfront or nothing",
     accent: "#0891b2",
-    rule: "Check every resource in a process's plan upfront. Only start once all of them are free — never hold half a set.",
+    rule: "Check every resource in a process's plan before it begins. Only start once the entire set is available — never hold half of your locks while waiting for the rest.",
+    analogy: "Checking that all ingredients are on the counter before you start cooking — if one is missing, you wait empty-handed.",
+    steps: [
+      "Inspect the full list of resources the process will need.",
+      "If all are free, acquire them together and run without mid-plan waits.",
+      "If even one is busy, wait while holding zero resources.",
+    ],
     breaks: ["hold_and_wait"],
     breaksLabel: "Hold and Wait",
-    pros: ["Guaranteed deadlock-free", "No mid-run aborts or rollbacks", "Clean and predictable"],
-    cons: ["Must know all needed resources ahead of time", "Reduces concurrency"],
-    example: "P1 needs R1 and R2. If R2 is busy, P1 waits holding nothing until both are free.",
-    useCase: "Transactions and batch jobs with known resource lists.",
+    pros: [
+      "Guaranteed deadlock-free",
+      "No mid-run aborts or rollbacks",
+      "Clean, predictable execution",
+    ],
+    cons: [
+      "Must know every required resource in advance",
+      "Lowers concurrency while tasks hold resources longer than strictly needed",
+    ],
+    example: "P1 needs both R1 and R2. If R2 is busy, P1 waits holding nothing until both R1 and R2 are free.",
+    useCase: "Database transactions and batch jobs whose resource plans are known upfront.",
   },
   {
     id: "hierarchical",
     name: "Hierarchical Locking",
     tagline: "Strict ascending order",
     accent: "#16a34a",
-    rule: "Give every resource a number (order). Processes may only lock resources from lowest number to highest — never backward.",
+    rule: "Assign every resource a fixed global rank (order number). A process may only request a resource whose number is strictly higher than the highest lock it already holds — never lower or equal.",
+    analogy: "Climbing stairs numbered 1 → 2 → 3: if everyone only moves upward, nobody can walk in a circle.",
+    steps: [
+      "Compare the requested resource's order number against the highest order currently held.",
+      "If strictly greater, grant it if free (or wait if busy).",
+      "If lower or equal, reject it immediately as an order violation and abort.",
+    ],
     breaks: ["circular_wait"],
     breaksLabel: "Circular Wait",
-    pros: ["Mathematically prevents cycles", "One tiny runtime check", "No preemption needed"],
-    cons: ["Requires a global lock order", "Out-of-order plans must be rewritten"],
-    example: "R1 (#1) → R2 (#2) → R3 (#3). Asking for R2 while holding R3 is blocked.",
-    useCase: "OS kernels (file systems, memory locks, drivers).",
+    pros: [
+      "Mathematically prevents circular wait loops",
+      "Only requires one fast number comparison per request",
+      "No preemption needed when plans follow the global order",
+    ],
+    cons: [
+      "Requires designing and maintaining a global lock order",
+      "Out-of-order workflows must be rewritten to match the order",
+    ],
+    example: "Orders are R1 (#1), R2 (#2), R3 (#3). Requesting R2 while holding R3 violates the rule and aborts.",
+    useCase: "Operating system kernels (file systems, virtual memory, and device drivers).",
   },
   {
     id: "havenders",
     name: "HaVenders",
     tagline: "3 toggleable safety rules",
     accent: "#ea580c",
-    rule: "Mix and match three classic rules: Request All upfront, Release on Deny, and Ascending Order.",
+    rule: "Named after J. W. Havender, this hybrid policy lets you toggle three classic deadlock-prevention rules: Request All upfront, Release on Deny, and Ascending Order.",
+    analogy: "A configurable safety checklist — flip on the exact guardrails that fit your workload and observe the trade-offs.",
+    steps: [
+      "Ascending Order (optional): reject any request whose rank is ≤ your highest held lock.",
+      "Request All (optional): when holding nothing, check that all planned locks are free first.",
+      "Release on Deny (optional): abort and release held locks whenever a request would otherwise wait.",
+    ],
     breaks: ["hold_and_wait", "circular_wait"],
     breaksLabel: "Hold and Wait / Circular Wait",
-    pros: ["Tunable for any workload", "Can break two conditions at once", "Great for testing trade-offs"],
-    cons: ["Needs parameter tuning", "Strict rules together lower concurrency"],
-    example: "Turn on Ascending Order + Release on Deny to prevent both loops and long waits.",
-    useCase: "Custom lock policies and learning how rules interact.",
+    pros: [
+      "Flexible — turn individual rules on or off per workload",
+      "Can break both Hold and Wait and Circular Wait",
+      "Great for comparing how each rule changes aborts and waits",
+    ],
+    cons: [
+      "Requires choosing the right rule combination",
+      "Turning all rules on at once can reduce concurrency",
+    ],
+    example: "Enable Ascending Order + Release on Deny to prevent both circular loops and long blocked waits.",
+    useCase: "Custom lock policies and learning how classic prevention rules interact.",
   },
   {
     id: "timeout_based",
     name: "Timeout-Based",
     tagline: "Wait limit → auto abort",
     accent: "#ca8a04",
-    rule: "Set a max wait timer (T ticks). If a process waits too long, it aborts, releases its locks, and tries again.",
+    rule: "Give every waiting request a maximum wait timer (T ticks). If the wait reaches T ticks, the process aborts, drops all held locks, and retries later.",
+    analogy: "Putting a timer on a parking spot wait — if nobody leaves after 5 minutes, you move on so you don't block the lane behind you.",
+    steps: [
+      "If the requested resource is free, grant it and clear any wait timer.",
+      "If busy, wait and increment the process's wait counter each tick.",
+      "Once wait ticks reach timeout T, abort, release held locks, and retry later.",
+    ],
     breaks: ["hold_and_wait"],
     breaksLabel: "Hold and Wait",
-    pros: ["Easy to understand and apply", "No timestamps or ordering required", "Bounds worst-case wait time"],
-    cons: ["Too short causes extra aborts", "Too long feels slow"],
-    example: "timeout=5: P1 waits 5 ticks for R1, then aborts and releases R2 so others can finish.",
-    useCase: "Distributed locks, RPCs, and lease-based services.",
+    pros: [
+      "Very easy to implement and reason about",
+      "Requires no timestamps, priorities, or global lock ordering",
+      "Bounds how long any task can stay blocked",
+    ],
+    cons: [
+      "Too short triggers unnecessary aborts on normal waits",
+      "Too long wastes time before breaking contention",
+    ],
+    example: "With timeout=5: P1 holds R2 and waits 5 ticks for busy R1 → its timer expires, so P1 aborts and frees R2 for others.",
+    useCase: "Distributed locks, RPC calls, and lease-based microservices.",
+    note: "In practice, timeouts break potential deadlocks dynamically rather than preventing every initial hold-and-wait state.",
   },
   {
     id: "randomized_backoff",
     name: "Randomized Backoff",
     tagline: "Random pause before retry",
     accent: "#db2777",
-    rule: "On conflict, drop all locks and wait a random number of ticks between [min, max] before retrying.",
+    rule: "On conflict, abort immediately, release every held lock, and wait a random delay between [min, max] ticks before retrying. Using a fixed Seed makes runs reproducible.",
+    analogy: "When two people bump into each other in a hallway and step aside at the exact same moment, pausing for different random beats lets one pass cleanly.",
+    steps: [
+      "If the resource is free, grant it immediately.",
+      "If busy, abort and drop all currently held resources.",
+      "Pick a random delay in [backoff_min, backoff_max] ticks before retrying.",
+    ],
     breaks: ["hold_and_wait"],
     breaksLabel: "Hold and Wait",
-    pros: ["Breaks tie-ups (livelock)", "Stateless and simple", "Reproducible when you set a Seed"],
-    cons: ["Adds random retry delay", "Window size needs tuning"],
-    example: "P1 and P2 collide. Random rolls give 2t and 4t — P1 retries first and succeeds.",
-    useCase: "Spinlocks, network retries, and high-contention loops.",
+    pros: [
+      "Reduces repeated collisions (livelock) after conflicts",
+      "Simple and requires no global lock order",
+      "Deterministic and repeatable when you set a Seed",
+    ],
+    cons: [
+      "Adds unpredictable retry latency",
+      "Backoff window [min, max] must be tuned to hold times",
+    ],
+    example: "P1 and P2 collide on R1. Random delays give P1 = 2t and P2 = 4t, so P1 retries first and finishes cleanly.",
+    useCase: "Spinlocks, network packet retries, and contention-heavy loops.",
   },
   {
     id: "resource_preemption",
     name: "Resource Preemption",
-    tagline: "High priority wins + aging",
+    tagline: "Higher priority wins + aging",
     accent: "#0d9488",
-    rule: "A higher-priority process can take a resource from a lower-priority holder. Optional aging boosts waiting tasks so they don't starve.",
+    rule: "A higher-priority requester can reclaim a resource from a lower-priority holder (forcing the victim to roll back and restart). Optional aging increases a waiting task's priority over time so it won't starve.",
+    analogy: "An ambulance gets right-of-way over regular traffic; aging ensures side-street cars still get a green light if they wait long enough.",
+    steps: [
+      "If the resource is free, grant it immediately.",
+      "If busy and the requester has higher effective priority than a holder, preempt that holder.",
+      "Otherwise wait; with aging enabled, effective priority rises by +1 per tick after the threshold.",
+    ],
     breaks: ["no_preemption"],
     breaksLabel: "No Preemption",
-    pros: ["Respects task priority", "Aging prevents starvation", "Natural for real-time tasks"],
-    cons: ["Victim loses progress and restarts", "Needs careful priority setup"],
-    example: "P_high (prio 10) takes R1 from P_low (prio 1). Aging lets P_low eventually climb and finish.",
-    useCase: "Real-time OS (RTOS) and interrupt handlers.",
+    pros: [
+      "Respects task urgency and real-time priorities",
+      "Aging protects low-priority tasks from starving",
+      "Responsive for high-priority kernel and I/O work",
+    ],
+    cons: [
+      "Preempted tasks lose work and must restart",
+      "Requires careful priority and aging-threshold tuning",
+    ],
+    example: "P_high (prio 10) preempts R1 from P_low (prio 1). With aging enabled, P_low's priority gradually climbs (+1/tick past threshold) so it eventually finishes.",
+    useCase: "Real-time operating systems (RTOS) and hardware interrupt handlers.",
   },
 ];
 
@@ -264,7 +387,7 @@ function RagComparisonDiagram() {
             <text x="292" y="64" textAnchor="middle" fontSize="12" fontWeight="700" fill="#b45309">P2</text>
           </svg>
           <p className="text-xs text-muted-foreground mt-2.5">
-            <strong className="text-foreground">P1</strong> finishes, frees <strong className="text-foreground">R1</strong>, and then <strong className="text-foreground">P2</strong> runs right after.
+            <strong className="text-foreground">P1</strong> holds R1 and finishes soon, freeing <strong className="text-foreground">R1</strong> so <strong className="text-foreground">P2</strong> can run next.
           </p>
         </CardContent>
       </Card>
@@ -296,11 +419,13 @@ function RagComparisonDiagram() {
             <text x="180" y="21" textAnchor="middle" fontSize="9.5" fill="#dc2626" fontWeight="600">waits</text>
             {/* R2 -> P2 (right hold) */}
             <line x1="274" y1="50" x2="274" y2="68" stroke="#dc2626" strokeWidth="2.4" markerEnd="url(#learn-arrow-red)" />
+            <text x="294" y="62" textAnchor="middle" fontSize="9" fill="#dc2626" fontWeight="600">holds</text>
             {/* P2 -> R1 (bottom wait) */}
             <line x1="250" y1="90" x2="112" y2="90" stroke="#dc2626" strokeWidth="2.4" markerEnd="url(#learn-arrow-red)" />
             <text x="180" y="106" textAnchor="middle" fontSize="9.5" fill="#dc2626" fontWeight="600">waits</text>
             {/* R1 -> P1 (left hold) */}
             <line x1="86" y1="70" x2="86" y2="54" stroke="#dc2626" strokeWidth="2.4" markerEnd="url(#learn-arrow-red)" />
+            <text x="64" y="62" textAnchor="middle" fontSize="9" fill="#dc2626" fontWeight="600">holds</text>
             {/* P1 */}
             <circle cx="86" cy="30" r="20" fill="#fef2f2" stroke="#dc2626" strokeWidth="2.2" />
             <text x="86" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#b91c1c">P1</text>
@@ -315,7 +440,7 @@ function RagComparisonDiagram() {
             <text x="86" y="94" textAnchor="middle" fontSize="11" fontWeight="700" fill="#b91c1c">R1</text>
           </svg>
           <p className="text-xs text-muted-foreground mt-2.5">
-            <strong className="text-foreground">P1</strong> holds R1 waiting for R2; <strong className="text-foreground">P2</strong> holds R2 waiting for R1 — neither can finish.
+            <strong className="text-foreground">P1</strong> holds R1 and waits for R2; <strong className="text-foreground">P2</strong> holds R2 and waits for R1 — neither can ever move.
           </p>
         </CardContent>
       </Card>
@@ -381,26 +506,50 @@ function MiniAnimation({ id }: { id: AlgorithmName }) {
   switch (id) {
     case "wait_die":
       return (
-        <div className={box} aria-label="Older process waits, younger aborts">
-          <Proc label="P1·1" sub="Old: waits" color="#16a34a" />
+        <div className={box} aria-label="Older process waits; younger process aborts and retries">
+          <div className="flex flex-col items-center gap-0.5">
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">ts=1 (older)</span>
+            <Proc label="P1" sub="Waits" color="#16a34a" />
+          </div>
           <FlowArrow color="#16a34a" />
-          <Res label="R1" filled color="#16a34a" />
-          <FlowArrow color="#dc2626" />
-          <motion.div animate={{ opacity: [1, 1, 0.35, 1] }} transition={loop}>
-            <Proc label="P2·5" sub="Young: dies" color="#dc2626" />
+          <Res label="R1" sub="Busy" filled color="#16a34a" />
+          <motion.span
+            animate={{ x: [0, -3, 0], opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 1.4, repeat: Infinity }}
+            className="shrink-0"
+          >
+            <ArrowRight className="h-4 w-4 rotate-180" style={{ color: "#dc2626" }} />
+          </motion.span>
+          <motion.div
+            className="flex flex-col items-center gap-0.5"
+            animate={{ opacity: [1, 1, 0.35, 1] }}
+            transition={loop}
+          >
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">ts=5 (younger)</span>
+            <Proc label="P2" sub="Dies & retries" color="#dc2626" />
           </motion.div>
         </div>
       );
     case "wound_wait":
       return (
         <div className={box} aria-label="Older process wounds younger holder">
-          <motion.div animate={{ x: [0, 6, 0] }} transition={loop}>
-            <Proc label="P1·1" sub="Old: takes" color="#7c3aed" />
+          <motion.div
+            className="flex flex-col items-center gap-0.5"
+            animate={{ x: [0, 6, 0] }}
+            transition={loop}
+          >
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">ts=1 (older)</span>
+            <Proc label="P1" sub="Wounds →" color="#7c3aed" />
           </motion.div>
           <FlowArrow color="#7c3aed" />
-          <Res label="R1" filled color="#7c3aed" />
-          <motion.div animate={{ opacity: [1, 0.4, 1] }} transition={loop}>
-            <Proc label="P2·5" sub="Young: restart" color="#dc2626" />
+          <Res label="R1" sub="Reclaimed" filled color="#7c3aed" />
+          <motion.div
+            className="flex flex-col items-center gap-0.5"
+            animate={{ opacity: [1, 0.35, 1] }}
+            transition={loop}
+          >
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">ts=5 (younger)</span>
+            <Proc label="P2" sub="Restarts" color="#dc2626" />
           </motion.div>
         </div>
       );
@@ -575,6 +724,12 @@ export function LearnPage() {
           How to Read the Graph
         </h2>
         <RagComparisonDiagram />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground px-1">
+          <span><strong className="text-foreground">Circle</strong> = Process</span>
+          <span><strong className="text-foreground">Square</strong> = Resource</span>
+          <span><strong className="text-emerald-700">Solid green arrow</strong> = holds (R → P)</span>
+          <span><strong className="text-amber-700">Dashed amber arrow</strong> = waits for (P → R)</span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="rounded-lg border bg-card p-3 flex items-start gap-2.5">
             <span className="h-3 w-3 rounded-full bg-red-500 mt-0.5 shrink-0" />
@@ -649,7 +804,7 @@ export function LearnPage() {
                         <span className="font-mono text-[11px] font-semibold text-muted-foreground">0{idx + 1}</span>
                       </div>
                       <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-                        {breakers} algorithms break this
+                        {breakers} {breakers === 1 ? "algorithm breaks" : "algorithms break"} this
                       </span>
                     </div>
                     <CardTitle className="text-sm font-semibold pt-2">{c.name}</CardTitle>
@@ -715,15 +870,16 @@ export function LearnPage() {
                             · {algo.tagline}
                           </span>
                         </CardTitle>
-                        <div className="flex flex-wrap gap-1.5 mt-1.5">
-                          <span
-                            className="px-2 py-0.5 text-[10.5px] rounded-full font-medium text-white"
-                            style={{ background: algo.accent }}
-                          >
-                            Breaks: {algo.breaksLabel}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          <span className="text-[10.5px] font-medium text-muted-foreground">
+                            Breaks:
                           </span>
                           {algo.breaks.map((b) => (
-                            <span key={b} className="px-2 py-0.5 text-[10.5px] rounded-full bg-muted text-muted-foreground">
+                            <span
+                              key={b}
+                              className="px-2 py-0.5 text-[10.5px] rounded-full font-medium text-white"
+                              style={{ background: algo.accent }}
+                            >
                               {conditionName(b)}
                             </span>
                           ))}
@@ -758,6 +914,21 @@ export function LearnPage() {
                       >
                         <CardContent className="px-4 pt-0 pb-4 space-y-3">
                           <Separator />
+
+                          <div className="rounded-lg bg-blue-50/60 border border-blue-200/60 px-3 py-2 text-xs text-slate-700">
+                            <strong className="text-blue-900">Think of it like: </strong>
+                            {algo.analogy}
+                          </div>
+
+                          <div className="space-y-1">
+                            <h4 className="font-semibold text-foreground text-xs">How it works (step by step)</h4>
+                            <ol className="list-decimal list-inside space-y-1 text-xs text-muted-foreground leading-relaxed">
+                              {algo.steps.map((step) => (
+                                <li key={step}>{step}</li>
+                              ))}
+                            </ol>
+                          </div>
+
                           <div className="grid sm:grid-cols-2 gap-3">
                             <div>
                               <h4 className="font-semibold text-emerald-700 mb-1 flex items-center gap-1 text-xs">
@@ -793,6 +964,13 @@ export function LearnPage() {
                             </span>
                             <span className="text-muted-foreground">{algo.example}</span>
                           </div>
+
+                          {algo.note && (
+                            <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 leading-relaxed">
+                              <strong className="text-slate-800">Good to know: </strong>
+                              {algo.note}
+                            </p>
+                          )}
 
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-xs text-muted-foreground">
