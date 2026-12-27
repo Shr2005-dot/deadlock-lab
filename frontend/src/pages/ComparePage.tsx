@@ -214,6 +214,7 @@ export function ComparePage() {
     resources,
     maxTicks,
     seed,
+    params,
     compareResults,
     setMaxTicks,
     setSeed,
@@ -230,6 +231,8 @@ export function ComparePage() {
   const [presetError, setPresetError] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<AlgorithmName[]>(ALL_ALGORITHMS.map((a) => a.value));
   const [running, setRunning] = React.useState(false);
+  const lastAutoKeyRef = React.useRef<string>("");
+  const runSeqRef = React.useRef(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -249,19 +252,61 @@ export function ComparePage() {
     };
   }, []);
 
+  const workloadKey = React.useMemo(
+    () =>
+      JSON.stringify({
+        preset: activePreset?.name ?? null,
+        maxTicks,
+        seed: seed ?? null,
+        params,
+        processes: processes.map((p) => ({
+          id: p.id,
+          priority: p.priority,
+          timestamp: p.timestamp,
+          arrival_tick: p.arrival_tick,
+          plan: p.plan,
+        })),
+        resources: resources.map((r) => ({
+          id: r.id,
+          instances: r.instances,
+          order: r.order,
+        })),
+      }),
+    [activePreset?.name, maxTicks, seed, params, processes, resources]
+  );
+
   const toggle = (a: AlgorithmName) =>
     setSelected((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
 
-  const run = async () => {
-    if (!selected.length || !processes.length || running) return;
+  const run = React.useCallback(async () => {
+    if (!selected.length || !processes.length) return;
+    const seq = ++runSeqRef.current;
     setRunning(true);
     const ordered = ALL_ALGORITHMS.map((a) => a.value).filter((v) => selected.includes(v));
     try {
       await runCompare(ordered);
     } finally {
-      setRunning(false);
+      if (runSeqRef.current === seq) setRunning(false);
     }
-  };
+  }, [selected, processes.length, runCompare]);
+
+  // Automatically compare algorithms for the currently selected workload/preset
+  React.useEffect(() => {
+    if (!processes.length || !selected.length) return;
+    if (compareResults && lastAutoKeyRef.current === workloadKey) return;
+    if (lastAutoKeyRef.current === workloadKey) return;
+    lastAutoKeyRef.current = workloadKey;
+    void run();
+  }, [workloadKey, processes.length, selected.length, compareResults, run]);
+
+  const scenarioPresets = React.useMemo(
+    () => presets.filter((p) => !p.recommended_algorithm),
+    [presets]
+  );
+  const algoPresets = React.useMemo(
+    () => presets.filter((p) => Boolean(p.recommended_algorithm)),
+    [presets]
+  );
 
   const results = compareResults?.algorithms ?? [];
   const scores = React.useMemo(() => (results.length ? compositeScores(results) : new Map<string, number>()), [results]);
@@ -362,50 +407,65 @@ export function ComparePage() {
 
             {presetError && <p className="text-xs text-destructive">{presetError}</p>}
 
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                size="sm"
-                variant={!activePreset ? "default" : "outline"}
-                onClick={() => clearPreset()}
-                disabled={loadingPresets || running}
-                className="h-8 text-xs px-3"
-              >
-                None (Custom Workload)
-              </Button>
-              {presets.map((p) => (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-1.5">
                 <Button
-                  key={p.name}
                   size="sm"
-                  variant={activePreset?.name === p.name ? "default" : "outline"}
-                  onClick={() => loadPreset(p)}
-                  disabled={loadingPresets || running}
-                  className="h-8 text-xs px-3 capitalize gap-1.5"
-                  title={
-                    p.recommended_algorithm
-                      ? `Best for ${p.recommended_algorithm.replace(/_/g, " ")} — ${p.description}`
-                      : p.description
-                  }
+                  variant={!activePreset ? "default" : "outline"}
+                  onClick={() => clearPreset()}
+                  disabled={loadingPresets}
+                  className="h-8 text-xs px-3"
                 >
-                  <span>{p.name.replace(/_/g, " ")}</span>
-                  {p.recommended_algorithm && (
-                    <span
-                      className={cn(
-                        "text-[10px] font-normal normal-case px-1 py-0.2 rounded",
-                        activePreset?.name === p.name
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-primary/10 text-primary"
-                      )}
-                    >
-                      {p.recommended_algorithm.replace(/_/g, " ")}
-                    </span>
-                  )}
+                  None (Custom Workload)
                 </Button>
-              ))}
-              {loadingPresets && (
-                <span className="inline-flex items-center gap-1.5" role="status" aria-label="Loading presets">
-                  <Skeleton className="h-8 w-28" />
-                  <Skeleton className="h-8 w-28" />
-                </span>
+                {scenarioPresets.map((p) => (
+                  <Button
+                    key={p.name}
+                    size="sm"
+                    variant={activePreset?.name === p.name ? "default" : "outline"}
+                    onClick={() => loadPreset(p)}
+                    disabled={loadingPresets}
+                    className="h-8 text-xs px-3 capitalize"
+                    title={p.description}
+                  >
+                    {p.name.replace(/_/g, " ")}
+                  </Button>
+                ))}
+                {loadingPresets && (
+                  <span className="inline-flex items-center gap-1.5" role="status" aria-label="Loading presets">
+                    <Skeleton className="h-8 w-28" />
+                    <Skeleton className="h-8 w-28" />
+                  </span>
+                )}
+              </div>
+
+              {algoPresets.length > 0 && (
+                <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Algorithm Showcase Presets ({algoPresets.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {algoPresets.map((p) => (
+                      <Button
+                        key={p.name}
+                        size="sm"
+                        variant={activePreset?.name === p.name ? "default" : "outline"}
+                        onClick={() => loadPreset(p)}
+                        disabled={loadingPresets}
+                        className="h-7 text-xs px-2.5 capitalize gap-1.5"
+                        title={`Best for ${p.recommended_algorithm?.replace(/_/g, " ")} — ${p.description}`}
+                      >
+                        <span>{p.recommended_algorithm?.replace(/_/g, " ")}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activePreset?.description && (
+                <p className="text-[11px] text-muted-foreground bg-muted/40 border rounded-md px-2.5 py-1.5">
+                  {activePreset.description}
+                </p>
               )}
             </div>
           </div>
@@ -453,7 +513,6 @@ export function ComparePage() {
                     key={a.value}
                     type="button"
                     onClick={() => toggle(a.value)}
-                    disabled={running}
                     aria-pressed={on}
                     className={cn(
                       "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
@@ -596,6 +655,7 @@ export function ComparePage() {
             rankMap={rankMap}
             best={best}
             bestAlgorithms={tied.map((r) => r.algorithm)}
+            presetTargetAlgorithm={activePreset?.recommended_algorithm}
           />
         </div>
       )}
@@ -822,12 +882,14 @@ function RankingTable({
   rankMap,
   best,
   bestAlgorithms,
+  presetTargetAlgorithm,
 }: {
   results: CompareEntry[];
   scores: Map<string, number>;
   rankMap: Map<string, number>;
   best: CompareEntry;
   bestAlgorithms: string[];
+  presetTargetAlgorithm?: AlgorithmName;
 }) {
   const [sortKey, setSortKey] = React.useState<SortKey>("score");
   const [dir, setDir] = React.useState<1 | -1>(-1);
@@ -980,6 +1042,11 @@ function RankingTable({
                       <span className="inline-flex items-center gap-2 font-medium text-foreground">
                         <span className="h-2 w-2 rounded-full shrink-0" style={{ background: colorOf(r.algorithm) }} />
                         {labelOf(r.algorithm)}
+                        {presetTargetAlgorithm === r.algorithm && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
+                            Preset target
+                          </span>
+                        )}
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">

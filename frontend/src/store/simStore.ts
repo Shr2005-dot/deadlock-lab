@@ -209,12 +209,16 @@ export const useSimStore = create<SimState>()(
               plan: process?.plan ?? (defaultRes ? [] : []),
             },
           ],
+          compareResults: undefined,
+          optimizedParams: undefined,
         };
       }),
 
       removeProcess: (id) => set((state) => ({
         processes: state.processes.filter((p) => p.id !== id),
         selectedNodeId: state.selectedNodeId === id ? undefined : state.selectedNodeId,
+        compareResults: undefined,
+        optimizedParams: undefined,
       })),
 
       updateProcess: (id, updates) => set((state) => {
@@ -224,6 +228,8 @@ export const useSimStore = create<SimState>()(
             p.id === id ? { ...p, ...updates, id: nextId !== undefined && nextId !== "" ? nextId : p.id } : p
           ),
           selectedNodeId: state.selectedNodeId === id && nextId ? nextId : state.selectedNodeId,
+          compareResults: undefined,
+          optimizedParams: undefined,
         };
       }),
 
@@ -242,6 +248,8 @@ export const useSimStore = create<SimState>()(
               }
             : p
         ),
+        compareResults: undefined,
+        optimizedParams: undefined,
       })),
 
       removeStepFromProcess: (processId, stepIndex) => set((state) => ({
@@ -250,6 +258,8 @@ export const useSimStore = create<SimState>()(
             ? { ...p, plan: p.plan.filter((_, i) => i !== stepIndex) }
             : p
         ),
+        compareResults: undefined,
+        optimizedParams: undefined,
       })),
 
       reorderStep: (processId, fromIndex, toIndex) => set((state) => ({
@@ -260,6 +270,8 @@ export const useSimStore = create<SimState>()(
           newPlan.splice(toIndex, 0, removed);
           return { ...p, plan: newPlan };
         }),
+        compareResults: undefined,
+        optimizedParams: undefined,
       })),
 
       // Resource actions
@@ -273,6 +285,8 @@ export const useSimStore = create<SimState>()(
             order: resource?.order ?? state.resources.length + 1,
           },
         ],
+        compareResults: undefined,
+        optimizedParams: undefined,
       })),
 
       removeResource: (id) => set((state) => ({
@@ -283,6 +297,8 @@ export const useSimStore = create<SimState>()(
           plan: p.plan.filter((s) => s.resource_id !== id),
         })),
         selectedNodeId: state.selectedNodeId === id ? undefined : state.selectedNodeId,
+        compareResults: undefined,
+        optimizedParams: undefined,
       })),
 
       updateResource: (id, updates) => set((state) => {
@@ -301,6 +317,8 @@ export const useSimStore = create<SimState>()(
               }))
             : state.processes,
           selectedNodeId: state.selectedNodeId === id && renamed ? nextId : state.selectedNodeId,
+          compareResults: undefined,
+          optimizedParams: undefined,
         };
       }),
 
@@ -310,14 +328,24 @@ export const useSimStore = create<SimState>()(
       setParam: <K extends keyof SimulationParams>(key: K, value: SimulationParams[K]) =>
         set((state) => ({
           params: { ...state.params, [key]: value },
+          compareResults: undefined,
         })),
 
       setParams: (params) => set((state) => ({
         params: { ...state.params, ...params },
+        compareResults: undefined,
       })),
 
-      setMaxTicks: (maxTicks) => set({ maxTicks }),
-      setSeed: (seed) => set({ seed }),
+      setMaxTicks: (maxTicks) => set({
+        maxTicks,
+        compareResults: undefined,
+        optimizedParams: undefined,
+      }),
+      setSeed: (seed) => set({
+        seed,
+        compareResults: undefined,
+        optimizedParams: undefined,
+      }),
 
       // Presets
       loadPreset: (preset) => set((state) => ({
@@ -327,8 +355,8 @@ export const useSimStore = create<SimState>()(
         activePreset: preset,
         selectedAlgorithm: preset.recommended_algorithm ?? state.selectedAlgorithm,
         params: preset.recommended_params
-          ? { ...state.params, ...preset.recommended_params }
-          : state.params,
+          ? { ...defaultParams, ...preset.recommended_params }
+          : defaultParams,
         // Reset playback when loading preset
         currentTick: 0,
         isPlaying: false,
@@ -466,9 +494,14 @@ export const useSimStore = create<SimState>()(
             ...state.params,
             ...(recommended as Partial<SimulationParams>),
           },
+          currentTick: 0,
+          isPlaying: false,
+          result: undefined,
+          metrics: undefined,
           view: "simulator",
         }));
         toast.success(`Applied best parameters for ${algorithm.replace(/_/g, " ")}`);
+        void get().runSimulation();
       },
 
       // Helpers

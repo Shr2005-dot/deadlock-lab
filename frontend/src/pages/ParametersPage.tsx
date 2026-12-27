@@ -18,7 +18,8 @@ import {
   Lock,
 } from "lucide-react";
 import { useSimStore } from "../store/simStore";
-import type { RecommendedParamEntry, AlgorithmName } from "../api/client";
+import { fetchPresets, type Preset, type RecommendedParamEntry, type AlgorithmName } from "../api/client";
+import { Separator } from "../components/ui/separator";
 
 const ALGO_COLORS: Record<AlgorithmName, string> = {
   wait_die: "#2563eb",
@@ -105,34 +106,89 @@ export function ParametersPage() {
     maxTicks,
     seed,
     activePreset,
-    result,
-    compareResults,
     optimizedParams,
     optimizeParams,
     applyRecommendedParams,
-    setView,
+    loadPreset,
+    clearPreset,
   } = useSimStore();
 
+  const [presets, setPresets] = React.useState<Preset[]>([]);
+  const [loadingPresets, setLoadingPresets] = React.useState(false);
+  const [presetError, setPresetError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [filter, setFilter] = React.useState<"all" | "tunable" | "structural">("all");
-  const hasSimulationRun = Boolean(result || compareResults);
+  const lastRunKeyRef = React.useRef<string>("");
+  const runSeqRef = React.useRef(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoadingPresets(true);
+      try {
+        const data = await fetchPresets();
+        if (!cancelled) setPresets(data);
+      } catch {
+        if (!cancelled) setPresetError("Could not load presets — check backend connection.");
+      } finally {
+        if (!cancelled) setLoadingPresets(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const workloadKey = React.useMemo(
+    () =>
+      JSON.stringify({
+        preset: activePreset?.name ?? null,
+        maxTicks,
+        seed: seed ?? null,
+        processes: processes.map((p) => ({
+          id: p.id,
+          priority: p.priority,
+          timestamp: p.timestamp,
+          arrival_tick: p.arrival_tick,
+          plan: p.plan,
+        })),
+        resources: resources.map((r) => ({
+          id: r.id,
+          instances: r.instances,
+          order: r.order,
+        })),
+      }),
+    [activePreset?.name, maxTicks, seed, processes, resources]
+  );
 
   const runOptimize = React.useCallback(async () => {
-    if (!processes.length || loading) return;
+    if (!processes.length) return;
+    const seq = ++runSeqRef.current;
     setLoading(true);
     try {
       await optimizeParams();
     } finally {
-      setLoading(false);
+      if (runSeqRef.current === seq) setLoading(false);
     }
-  }, [processes.length, loading, optimizeParams]);
+  }, [processes.length, optimizeParams]);
 
-  // Automatically compute best parameters once a simulation/comparison has run
+  // Automatically compute best parameters for the currently selected workload/preset
   React.useEffect(() => {
-    if (hasSimulationRun && !optimizedParams && !loading && processes.length > 0) {
-      void runOptimize();
-    }
-  }, [hasSimulationRun, optimizedParams, loading, processes.length, runOptimize]);
+    if (!processes.length) return;
+    if (optimizedParams && lastRunKeyRef.current === workloadKey) return;
+    if (lastRunKeyRef.current === workloadKey) return;
+    lastRunKeyRef.current = workloadKey;
+    void runOptimize();
+  }, [workloadKey, processes.length, optimizedParams, runOptimize]);
+
+  const scenarioPresets = React.useMemo(
+    () => presets.filter((p) => !p.recommended_algorithm),
+    [presets]
+  );
+  const algoPresets = React.useMemo(
+    () => presets.filter((p) => Boolean(p.recommended_algorithm)),
+    [presets]
+  );
 
   const recs = optimizedParams?.recommendations ?? [];
   const filteredRecs = React.useMemo(() => {
@@ -167,7 +223,10 @@ export function ParametersPage() {
           {processes.length > 0 && (
             <Button
               size="sm"
-              onClick={() => void runOptimize()}
+              onClick={() => {
+                lastRunKeyRef.current = workloadKey;
+                void runOptimize();
+              }}
               disabled={loading}
               className="gap-1.5 h-8"
             >
@@ -182,31 +241,97 @@ export function ParametersPage() {
         </div>
       </div>
 
-      {/* Empty state if simulation hasn't run yet */}
-      {!hasSimulationRun && !optimizedParams && !loading && (
+      {/* Workload Preset Selector (synced with Simulator & Compare) */}
+      <Card className="shadow-sm">
+        <CardContent className="p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Workload Preset
+            </span>
+            <span className="text-xs font-mono text-muted-foreground tabular-nums">
+              {processes.length}P · {resources.length}R ·{" "}
+              <span className="text-foreground font-sans font-medium">
+                {activePreset ? activePreset.name.replace(/_/g, " ") : "Custom Workload"}
+              </span>
+            </span>
+          </div>
+
+          {presetError && <p className="text-xs text-destructive">{presetError}</p>}
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                size="sm"
+                variant={!activePreset ? "default" : "outline"}
+                onClick={() => clearPreset()}
+                disabled={loadingPresets}
+                className="h-7 text-xs px-2.5"
+              >
+                None (Custom Workload)
+              </Button>
+              {scenarioPresets.map((p) => (
+                <Button
+                  key={p.name}
+                  size="sm"
+                  variant={activePreset?.name === p.name ? "default" : "outline"}
+                  onClick={() => loadPreset(p)}
+                  disabled={loadingPresets}
+                  className="h-7 text-xs px-2.5 capitalize"
+                  title={p.description}
+                >
+                  {p.name.replace(/_/g, " ")}
+                </Button>
+              ))}
+            </div>
+
+            {algoPresets.length > 0 && (
+              <>
+                <Separator />
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Algorithm Showcase Presets ({algoPresets.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {algoPresets.map((p) => (
+                      <Button
+                        key={p.name}
+                        size="sm"
+                        variant={activePreset?.name === p.name ? "default" : "outline"}
+                        onClick={() => loadPreset(p)}
+                        disabled={loadingPresets}
+                        className="h-7 text-xs px-2.5 capitalize gap-1.5"
+                        title={p.description}
+                      >
+                        <span>{p.recommended_algorithm?.replace(/_/g, " ")}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {activePreset?.description && (
+            <p className="text-[11px] text-muted-foreground bg-muted/40 border rounded-md px-2.5 py-1.5">
+              {activePreset.description}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Empty state if no optimization available and not loading */}
+      {!optimizedParams && !loading && processes.length > 0 && (
         <Card className="border-dashed bg-card">
-          <CardContent className="py-12 text-center space-y-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary mx-auto">
+          <CardContent className="py-10 text-center space-y-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary mx-auto">
               <Sparkles className="h-5 w-5" />
             </div>
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-foreground">
-                Run a simulation to unlock tailored recommendations
-              </p>
-              <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                Once your simulation runs, DeadlockLab tests candidate timeouts, backoff windows, HaVenders rules, and aging thresholds for all 9 algorithms on this exact workload.
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-2 pt-1">
-              <Button size="sm" onClick={() => setView("simulator")} className="gap-1.5">
-                <Play className="h-3.5 w-3.5" /> Open Simulator
-              </Button>
-              {processes.length > 0 && (
-                <Button variant="outline" size="sm" onClick={() => void runOptimize()} className="gap-1.5">
-                  <SlidersHorizontal className="h-3.5 w-3.5" /> Analyze Current Workload Now
-                </Button>
-              )}
-            </div>
+            <p className="text-sm font-semibold text-foreground">
+              Ready to optimize for {activePreset ? activePreset.name.replace(/_/g, " ") : "this workload"}
+            </p>
+            <Button size="sm" onClick={() => void runOptimize()} className="gap-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Analyze Current Workload
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -339,6 +464,7 @@ export function ParametersPage() {
             {filteredRecs.map((entry) => {
               const color = ALGO_COLORS[entry.algorithm];
               const isBest = entry.algorithm === optimizedParams.best_overall_algorithm;
+              const isPresetTarget = activePreset?.recommended_algorithm === entry.algorithm;
               const improved = entry.score > entry.baseline_score;
               const chips = formatParamChips(entry, maxTicks, seed);
 
@@ -347,18 +473,24 @@ export function ParametersPage() {
                   key={entry.algorithm}
                   className={cn(
                     "flex flex-col shadow-sm transition-all",
-                    isBest && "border-primary/50 ring-1 ring-primary/20"
+                    isBest && "border-primary/50 ring-1 ring-primary/20",
+                    !isBest && isPresetTarget && "border-emerald-300 ring-1 ring-emerald-200/70"
                   )}
                 >
                   <CardHeader className="px-4 pt-4 pb-2.5 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2 flex-wrap">
                           <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: color }} />
                           <span className="truncate">{entry.label}</span>
                           {isBest && (
                             <span className="px-1.5 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-semibold">
                               Best
+                            </span>
+                          )}
+                          {isPresetTarget && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
+                              Preset target
                             </span>
                           )}
                         </CardTitle>

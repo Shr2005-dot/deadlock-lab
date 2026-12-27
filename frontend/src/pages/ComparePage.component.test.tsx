@@ -77,7 +77,7 @@ beforeEach(() => {
   localStorage.clear();
   useSimStore.setState(initialState);
   apiMocks.fetchPresets.mockReset().mockResolvedValue([PRESET]);
-  apiMocks.runComparison.mockReset();
+  apiMocks.runComparison.mockReset().mockResolvedValue({ algorithms: [] });
   apiMocks.runSimulation.mockReset();
 });
 
@@ -87,16 +87,16 @@ describe("ComparePage", () => {
   it("defaults to all 9 algorithms selected", async () => {
     render(<ComparePage />);
     expect(screen.getByText("9 of 9 selected")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Run \(9\)/i })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Run \(9\)/i })).toBeTruthy();
     // Presets arrive asynchronously from the API.
     expect(await screen.findByRole("button", { name: /print spooler deadlock/i })).toBeTruthy();
   });
 
-  it("toggling an algorithm updates the selection count and Run label", () => {
+  it("toggling an algorithm updates the selection count and Run label", async () => {
     render(<ComparePage />);
     fireEvent.click(screen.getByRole("button", { name: /No-Wait/i }));
     expect(screen.getByText("8 of 9 selected")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Run \(8\)/i })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Run \(8\)/i })).toBeTruthy();
   });
 
   it("loads a preset into the workload summary", async () => {
@@ -111,13 +111,13 @@ describe("ComparePage", () => {
     apiMocks.runComparison.mockResolvedValue({ algorithms: [entry("wait_die"), entry("no_wait")] });
     render(<ComparePage />);
 
+    // Auto-runs for the currently selected workload / preset.
     fireEvent.click(await screen.findByRole("button", { name: /print spooler deadlock/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Run \(9\)/i }));
 
     expect(await screen.findByText(/Best algorithms for this workload \(tied\)/)).toBeTruthy();
     expect(screen.getByText(/All 2 algorithms tied/)).toBeTruthy();
-    expect(apiMocks.runComparison).toHaveBeenCalledTimes(1);
-    expect(apiMocks.runComparison.mock.calls[0][0].algorithms).toHaveLength(9);
+    expect(apiMocks.runComparison).toHaveBeenCalled();
+    expect(apiMocks.runComparison.mock.calls[apiMocks.runComparison.mock.calls.length - 1][0].algorithms).toHaveLength(9);
 
     // Charts + unified sortable ranking table render for the results.
     expect(screen.getByText("Algorithm Ranking")).toBeTruthy();
