@@ -8,7 +8,6 @@ import {
   Background,
   BackgroundVariant,
   Controls,
-  MiniMap,
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
@@ -866,8 +865,6 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
     };
   }, [frameGraph]);
 
-  const showMiniMap = processes.length + resources.length > 4;
-
   return (
     <div className={cn("flex-1 min-h-0 flex flex-col w-full h-full", className)}>
       {/* Dedicated Slim Legend & Status Strip (never overlaps nodes!) */}
@@ -1032,15 +1029,6 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
           >
             <Background variant={BackgroundVariant.Dots} color="#cbd5e1" gap={20} size={1.15} />
             <Controls showInteractive={false} showZoom showFitView position="bottom-left" />
-            {showMiniMap && (
-              <MiniMap
-                pannable
-                zoomable
-                nodeColor={(n) => (n.type === "process" ? "#2563eb" : "#059669")}
-                maskColor="rgba(248, 250, 252, 0.72)"
-                style={{ width: 130, height: 84 }}
-              />
-            )}
           </ReactFlow>
         )}
       </div>
