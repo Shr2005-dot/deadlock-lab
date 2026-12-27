@@ -85,25 +85,29 @@ export function Header() {
   const { view, setView, selectedAlgorithm, processes, resources } = useSimStore();
 
   return (
-    <header className="sticky top-0 z-30 h-14 border-b bg-gradient-to-r from-card via-card to-slate-50/90 backdrop-blur supports-[backdrop-filter]:bg-card/85 px-4 lg:px-5 flex items-center justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      {/* Brand Lockup */}
-      <div className="flex items-center gap-3.5">
-        <DeadlockLabLogo />
-        <div className="flex items-center gap-3">
-          <div className="leading-none">
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900">
+    <header className="sticky top-0 z-30 border-b bg-gradient-to-r from-card via-card to-slate-50/90 backdrop-blur supports-[backdrop-filter]:bg-card/85 px-3 py-2 md:py-0 md:h-14 md:px-4 lg:px-5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* Row 1 (mobile) / Left (desktop): Brand Lockup + mobile active pill */}
+      <div className="flex items-center justify-between gap-2 md:justify-start md:gap-3.5">
+        <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0">
+          <DeadlockLabLogo />
+          <div className="leading-none min-w-0">
+            <span className="font-display text-base md:text-lg font-bold tracking-tight text-slate-900">
               Deadlock<span className="text-primary">Lab</span>
             </span>
-            <p className="hidden sm:block text-[11px] font-medium text-muted-foreground tracking-wide mt-0.5">
+            <p className="hidden sm:block text-[11px] font-medium text-muted-foreground tracking-wide mt-0.5 truncate">
               OS Kernel &amp; Resource Allocation Workbench
             </p>
           </div>
         </div>
+
+        <span className="md:hidden px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium border border-primary/20 shrink-0">
+          {ALGO_LABELS[selectedAlgorithm] ?? selectedAlgorithm}
+        </span>
       </div>
 
-      {/* Navigation */}
+      {/* Navigation: full-width 4-tab bar on mobile, centered pill bar on desktop */}
       <nav
-        className="flex items-center gap-1 rounded-xl bg-muted/80 p-1 border shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]"
+        className="grid grid-cols-4 md:flex md:items-center gap-1 rounded-xl bg-muted/80 p-1 border shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] w-full md:w-auto"
         aria-label="Primary navigation"
       >
         {NAV_ITEMS.map((item) => {
@@ -115,21 +119,21 @@ export function Header() {
               onClick={() => setView(item.id)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all",
+                "inline-flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-1.5 rounded-lg px-1.5 md:px-3.5 py-1.5 text-[11px] md:text-sm font-medium transition-all",
                 active
                   ? "bg-card text-foreground shadow-sm border border-border/70"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <item.icon className={cn("h-4 w-4", active && "text-primary")} aria-hidden="true" />
-              <span>{item.label}</span>
+              <item.icon className={cn("h-4 w-4 shrink-0", active && "text-primary")} aria-hidden="true" />
+              <span className="truncate">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* Active configuration summary */}
-      <div className="hidden md:flex items-center gap-2 text-xs">
+      {/* Active configuration summary (desktop) */}
+      <div className="hidden md:flex items-center gap-2 text-xs shrink-0">
         <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary font-medium border border-primary/20">
           {ALGO_LABELS[selectedAlgorithm] ?? selectedAlgorithm}
         </span>

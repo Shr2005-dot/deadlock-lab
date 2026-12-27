@@ -501,7 +501,7 @@ const FlowArrow = ({ color = "#64748b" }: { color?: string }) => (
 function MiniAnimation({ id }: { id: AlgorithmName }) {
   const loop = { duration: 2.2, repeat: Infinity, repeatDelay: 0.35 } as const;
   const box =
-    "flex h-[112px] items-center justify-center gap-3 rounded-xl border border-slate-200/80 bg-[radial-gradient(ellipse_at_top,_#f8fafc,_#f1f5f9)] px-3 overflow-hidden";
+    "flex h-[112px] items-center justify-center gap-2 sm:gap-3 rounded-xl border border-slate-200/80 bg-[radial-gradient(ellipse_at_top,_#f8fafc,_#f1f5f9)] px-2 sm:px-3 overflow-hidden";
 
   switch (id) {
     case "wait_die":

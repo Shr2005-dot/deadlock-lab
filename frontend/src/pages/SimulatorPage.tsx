@@ -235,10 +235,10 @@ export function SimulatorPage() {
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2.5">
       {/* Compact Workbench Action Bar */}
-      <div className="flex-shrink-0 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
+      <div className="flex-shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="leading-tight">
-            <h1 className="font-editorial text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-editorial text-lg sm:text-xl font-bold tracking-tight text-slate-900">
               Concurrency &amp; Deadlock Prevention Lab
             </h1>
             <p className="hidden sm:block text-[11px] font-medium text-muted-foreground">
@@ -315,8 +315,8 @@ export function SimulatorPage() {
 
       {/* 3-Column OS Workbench: wide RAG graph center, balanced side panels */}
       <div className="lg:h-[calc(100vh-8.25rem)] lg:min-h-[580px] grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] gap-3 lg:overflow-hidden">
-        {/* LEFT COLUMN: Workload & Algorithm Config */}
-        <aside className="order-2 lg:order-1 min-h-[380px] lg:min-h-0 lg:overflow-hidden flex flex-col">
+        {/* LEFT COLUMN: Workload & Algorithm Config (3rd on mobile so Graph + Logs stay together first) */}
+        <aside className="order-3 lg:order-1 min-h-[380px] lg:min-h-0 lg:overflow-hidden flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
             <Tabs defaultValue="workload" className="flex-1 min-h-0 flex flex-col">
               <CardHeader className="p-3 pb-2 border-b flex-shrink-0">
@@ -390,7 +390,7 @@ export function SimulatorPage() {
         </aside>
 
         {/* CENTER COLUMN: Resource Allocation Graph */}
-        <main className="order-1 lg:order-2 min-h-[420px] lg:min-h-0 flex flex-col">
+        <main className="order-1 lg:order-2 min-h-[360px] sm:min-h-[420px] lg:min-h-0 flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden shadow-sm">
             <CardHeader className="px-3.5 py-2.5 border-b flex-shrink-0 bg-card">
               <div className="flex items-center justify-between gap-2">
@@ -419,7 +419,7 @@ export function SimulatorPage() {
             </CardContent>
 
             {metrics && result && (
-              <div className="border-t bg-muted/30 px-4 py-2 grid grid-cols-5 gap-2 text-center flex-shrink-0">
+              <div className="border-t bg-muted/30 px-2.5 sm:px-4 py-2 grid grid-cols-3 sm:grid-cols-5 gap-2 text-center flex-shrink-0">
                 <MetricMini label="Deadlocks" value={String(metrics.total_deadlocks)} alert={metrics.total_deadlocks > 0} />
                 <MetricMini label="Aborts" value={String(metrics.total_aborts)} />
                 <MetricMini label="Avg Wait" value={`${metrics.avg_waiting_time.toFixed(1)}t`} />
@@ -430,8 +430,8 @@ export function SimulatorPage() {
           </Card>
         </main>
 
-        {/* RIGHT COLUMN: Playback & Event Log (independent scroll, keeps RAG graph pinned) */}
-        <aside className="order-3 lg:order-3 min-h-[420px] max-h-[560px] lg:max-h-none lg:min-h-0 lg:overflow-hidden flex flex-col gap-2">
+        {/* RIGHT COLUMN: Playback & Event Log (2nd on mobile right below RAG graph) */}
+        <aside className="order-2 lg:order-3 min-h-[360px] max-h-[460px] lg:max-h-none lg:min-h-0 lg:overflow-hidden flex flex-col gap-2">
           <PlaybackControls onPlay={() => void handlePlay()} className="flex-shrink-0" />
 
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">

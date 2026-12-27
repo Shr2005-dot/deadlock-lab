@@ -731,7 +731,7 @@ function BestCard({
         </div>
 
         {/* 4 Clean Key Metrics */}
-        <div className="grid grid-cols-4 gap-4 lg:gap-6 shrink-0 border-t lg:border-t-0 lg:border-l pt-3 lg:pt-0 lg:pl-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 shrink-0 border-t lg:border-t-0 lg:border-l pt-3 lg:pt-0 lg:pl-6">
           <div>
             <div className="text-[11px] text-muted-foreground">Total Aborts</div>
             <div className="font-mono text-base font-semibold tabular-nums text-foreground">{best.total_aborts}</div>

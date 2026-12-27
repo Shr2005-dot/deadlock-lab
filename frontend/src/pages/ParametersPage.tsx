@@ -545,7 +545,7 @@ export function ParametersPage() {
                       </div>
 
                       {/* Key Metrics */}
-                      <div className="grid grid-cols-4 gap-2 text-center border rounded-lg py-2 px-1 bg-card text-[11px] font-mono tabular-nums">
+                      <div className="grid grid-cols-4 gap-1 sm:gap-2 text-center border rounded-lg py-2 px-1 bg-card text-[10.5px] sm:text-[11px] font-mono tabular-nums">
                         <div>
                           <span className="block text-[9.5px] font-sans text-muted-foreground">Aborts</span>
                           <span className="font-semibold text-foreground">{entry.metrics.total_aborts}</span>

@@ -25,8 +25,8 @@ export function Layout() {
       <Header />
       <main
         className={cn(
-          "flex-1 min-h-0 p-3 lg:p-3.5 overflow-y-auto",
-          view === "simulator" && "pb-24"
+          "flex-1 min-h-0 p-2.5 sm:p-3 lg:p-3.5 overflow-y-auto overflow-x-hidden",
+          view === "simulator" && "pb-16 lg:pb-24"
         )}
       >
         <div
