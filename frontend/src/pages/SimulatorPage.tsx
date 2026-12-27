@@ -323,7 +323,7 @@ export function SimulatorPage() {
               </CardHeader>
 
               <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
-                <TabsContent value="workload" className="mt-0 h-full overflow-y-auto p-3 space-y-5 bg-slate-50/50">
+                <TabsContent value="workload" className="mt-0 h-full overflow-y-auto p-2.5 space-y-4 bg-slate-50/50">
                   <PresetDropdown
                     presets={presets}
                     loadingPresets={loadingPresets}
@@ -623,7 +623,7 @@ function ResourceForm({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-emerald-200/90 bg-emerald-50/30 p-2.5">
+    <div className="space-y-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/30 p-2">
       <div className="flex items-center justify-between pb-1.5 border-b border-emerald-200/70">
         {roleTip(
           "resourcesSection",
@@ -801,7 +801,7 @@ function ProcessForm({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-blue-200/90 bg-blue-50/30 p-2.5">
+    <div className="space-y-2.5 rounded-xl border border-blue-200/90 bg-blue-50/30 p-2">
       <div className="flex items-center justify-between pb-1.5 border-b border-blue-200/70">
         <Tooltip
           side="right"
@@ -946,7 +946,7 @@ function ProcessCard({
       </div>
 
       {isExpanded && (
-        <div className="p-2.5 space-y-3">
+        <div className="p-2 space-y-2.5">
           {/* Process Attributes */}
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -1150,9 +1150,9 @@ function StepRow({
     : step.resource_id;
 
   return (
-    <div className="p-2 bg-white rounded-md border border-slate-200 space-y-1.5">
+    <div className="p-2 bg-white rounded-md border border-slate-200 space-y-1.5 overflow-hidden">
       {/* Row 1: Step number + full-width resource selector */}
-      <div className="flex items-start gap-1.5">
+      <div className="flex items-start gap-1.5 min-w-0">
         <span className="font-mono text-[10.5px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 shrink-0 mt-0.5">
           {index + 1}.
         </span>
@@ -1182,14 +1182,14 @@ function StepRow({
               ))}
             </select>
           </Tooltip>
-          <p className="text-[11px] font-medium text-emerald-800 whitespace-normal break-words leading-snug px-0.5">
+          <p className="text-[11px] font-medium text-emerald-800 whitespace-normal break-words leading-snug">
             Takes: {fullResourceLabel}
           </p>
         </div>
       </div>
 
-      {/* Row 2: Hold ticks + reorder/delete controls */}
-      <div className="flex items-center justify-between gap-2 pl-6 pt-1 border-t border-slate-100">
+      {/* Row 2: Hold ticks + organized reorder/delete controls */}
+      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
         <Tooltip
           side="top"
           content={
@@ -1207,7 +1207,7 @@ function StepRow({
               value={step.hold_ticks}
               onChange={(e) => onUpdate({ hold_ticks: Math.max(1, Number(e.target.value) || 1) })}
               min={1}
-              className="w-12 h-6 text-xs font-mono px-1.5"
+              className="w-11 h-6 text-xs font-mono px-1 text-center"
               aria-label={`Step ${index + 1} hold ticks`}
             />
             <span className="text-[10px] font-semibold text-muted-foreground underline decoration-dotted underline-offset-2">
@@ -1216,13 +1216,14 @@ function StepRow({
           </div>
         </Tooltip>
 
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 overflow-hidden shrink-0">
           <button
             type="button"
             onClick={onMoveUp}
             disabled={index === 0}
-            className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-30"
+            className="h-6 w-6 flex items-center justify-center border-r border-slate-200 text-muted-foreground hover:bg-slate-100 hover:text-foreground disabled:opacity-30"
             aria-label="Move step up"
+            title="Move step up"
           >
             <ChevronUp className="h-3.5 w-3.5" />
           </button>
@@ -1230,16 +1231,18 @@ function StepRow({
             type="button"
             onClick={onMoveDown}
             disabled={index === totalSteps - 1}
-            className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-30"
+            className="h-6 w-6 flex items-center justify-center border-r border-slate-200 text-muted-foreground hover:bg-slate-100 hover:text-foreground disabled:opacity-30"
             aria-label="Move step down"
+            title="Move step down"
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onRemove}
-            className="h-6 w-6 flex items-center justify-center rounded hover:bg-red-50 text-muted-foreground hover:text-destructive"
+            className="h-6 w-6 flex items-center justify-center text-muted-foreground hover:bg-red-50 hover:text-destructive"
             aria-label="Remove step"
+            title="Delete step"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
