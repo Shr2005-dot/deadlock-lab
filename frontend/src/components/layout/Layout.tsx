@@ -21,25 +21,18 @@ export function Layout() {
   const { view } = useSimStore();
 
   return (
-    <div
-      className={cn(
-        "min-h-screen flex flex-col bg-background text-foreground font-sans antialiased",
-        view === "simulator" && "lg:h-screen lg:overflow-hidden"
-      )}
-    >
+    <div className="min-h-screen flex flex-col bg-background text-foreground font-sans antialiased">
       <Header />
       <main
         className={cn(
-          "flex-1 min-h-0 p-3 lg:p-3.5",
-          view === "simulator"
-            ? "lg:overflow-hidden flex flex-col"
-            : "overflow-auto"
+          "flex-1 min-h-0 p-3 lg:p-3.5 overflow-y-auto",
+          view === "simulator" && "pb-24"
         )}
       >
         <div
           className={cn(
             view === "simulator"
-              ? "flex-1 min-h-0 flex flex-col"
+              ? "flex flex-col"
               : "max-w-7xl mx-auto w-full"
           )}
         >

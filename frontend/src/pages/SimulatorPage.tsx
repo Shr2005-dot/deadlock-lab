@@ -231,7 +231,7 @@ export function SimulatorPage() {
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2.5">
       {/* Compact Workbench Action Bar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex-shrink-0 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 flex-wrap">
           <div className="leading-tight">
             <h1 className="font-editorial text-xl font-bold tracking-tight text-slate-900">
@@ -310,7 +310,7 @@ export function SimulatorPage() {
       </div>
 
       {/* 3-Column OS Workbench: wide RAG graph center, balanced side panels */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] gap-3 lg:overflow-hidden">
+      <div className="lg:h-[calc(100vh-8.25rem)] lg:min-h-[580px] grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] gap-3 lg:overflow-hidden">
         {/* LEFT COLUMN: Workload & Algorithm Config */}
         <aside className="order-2 lg:order-1 min-h-[380px] lg:min-h-0 lg:overflow-hidden flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">

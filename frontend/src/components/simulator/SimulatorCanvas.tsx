@@ -939,7 +939,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
       {/* Unobstructed Interactive Canvas */}
       <div
         ref={containerRef}
-        className="relative flex-1 min-h-[320px] lg:min-h-0 w-full bg-[radial-gradient(ellipse_at_top,_rgba(239,246,255,0.65),_rgba(248,250,252,0.95)_60%)] overflow-hidden"
+        className="relative flex-1 min-h-[320px] lg:min-h-0 w-full cursor-grab active:cursor-grabbing bg-[radial-gradient(ellipse_at_top,_rgba(239,246,255,0.65),_rgba(248,250,252,0.95)_60%)] overflow-hidden"
       >
         {/* SVG Marker Definitions for Directional RAG Arrows */}
         <svg className="absolute w-0 h-0 pointer-events-none" aria-hidden="true">
