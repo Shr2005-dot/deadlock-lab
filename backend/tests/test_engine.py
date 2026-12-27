@@ -215,3 +215,48 @@ def test_no_deadlock_with_grant_if_free():
 
     assert result.stopped_reason in ("completed", "max_ticks", "livelock")
     assert result.total_deadlocks == 0
+
+
+@pytest.mark.parametrize("algorithm", list(AlgorithmName))
+def test_hold_ticks_held_for_full_duration_across_all_algorithms(algorithm):
+    """A process with hold_ticks=2 must hold the resource for both tick 0 and tick 1
+    before releasing at tick 2, blocking other contenders for the full duration."""
+    config = SimulationConfig(
+        processes=[
+            Process(
+                id="p1",
+                name="P1",
+                priority=1,
+                timestamp=1,
+                arrival_tick=0,
+                plan=[Step(resource_id="r1", hold_ticks=2)],
+            ),
+            Process(
+                id="p2",
+                name="P2",
+                priority=1,
+                timestamp=2,
+                arrival_tick=0,
+                plan=[Step(resource_id="r1", hold_ticks=2)],
+            ),
+        ],
+        resources=[Resource(id="r1", name="R1", instances=1, order=1)],
+        algorithm=algorithm,
+        max_ticks=50,
+        seed=42,
+    )
+    result = SimulationEngine(config).run()
+    assert result.stopped_reason == "completed", algorithm
+    assert result.total_deadlocks == 0, algorithm
+
+    # Tick 0 and Tick 1 must both show p1 holding r1, and NOT p2.
+    for t in (0, 1):
+        snap = result.snapshots[t]
+        holders = {e["to"] for e in snap.hold_edges if e["from"] == "r1"}
+        assert holders == {"p1"}, f"{algorithm} tick {t}: expected p1 holding r1, got {holders}"
+
+    # Release of r1 by p1 must happen at tick 2 (after 2 full ticks: 0 and 1).
+    p1_release = next(
+        e for e in result.logs if e.process_id == "p1" and e.resource_id == "r1" and e.type == EventType.RELEASE
+    )
+    assert p1_release.tick == 2, f"{algorithm}: expected release at tick 2, got {p1_release.tick}"

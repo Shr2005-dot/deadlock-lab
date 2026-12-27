@@ -443,15 +443,23 @@ class SimulationEngine:
                     self._mark_progress()
 
     def _tick_holding(self) -> None:
-        for pid in list(self.process_status.keys()):
-            if self.process_status[pid] == "holding":
-                self.process_hold_ticks_left[pid] -= 1
-                if self.process_hold_ticks_left[pid] <= 0:
-                    for resource_id in list(self.process_held[pid]):
-                        self._release_resource(pid, resource_id)
-                    self.process_step_idx[pid] += 1
-                    self.process_status[pid] = "running"
-                    self._mark_progress()
+        # Snapshot currently holding processes first so any waiter granted
+        # during a release inside this loop is NOT decremented on the same tick.
+        holding_pids = [
+            pid
+            for pid, status in self.process_status.items()
+            if status == "holding"
+        ]
+        for pid in holding_pids:
+            if self.process_status[pid] != "holding":
+                continue
+            self.process_hold_ticks_left[pid] -= 1
+            if self.process_hold_ticks_left[pid] <= 0:
+                for resource_id in list(self.process_held[pid]):
+                    self._release_resource(pid, resource_id)
+                self.process_step_idx[pid] += 1
+                self.process_status[pid] = "running"
+                self._mark_progress()
 
     def _tick_waiting(self) -> None:
         for pid, status in self.process_status.items():
@@ -535,13 +543,15 @@ class SimulationEngine:
         # 2. Restarts
         self._restart_aborted()
 
-        # 3. Running processes make requests
+        # 3. Release/decrement holds from previous ticks BEFORE new requests
+        # so a process granted at tick k with hold_ticks=N holds for the full
+        # N ticks (snapshots k .. k+N-1) and releases at tick k+N.
+        self._tick_holding()
+
+        # 4. Running processes make requests
         for pid in list(self.process_status.keys()):
             if self.process_status[pid] == "running":
                 self._request_next(pid)
-
-        # 4. Holding processes decrement
-        self._tick_holding()
 
         # 5. Waiting ticks
         self._tick_waiting()
