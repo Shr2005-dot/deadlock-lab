@@ -260,3 +260,46 @@ def test_hold_ticks_held_for_full_duration_across_all_algorithms(algorithm):
         e for e in result.logs if e.process_id == "p1" and e.resource_id == "r1" and e.type == EventType.RELEASE
     )
     assert p1_release.tick == 2, f"{algorithm}: expected release at tick 2, got {p1_release.tick}"
+
+
+def test_timeout_abort_clears_rag_request_edge_and_wait_queue():
+    """When a waiting process times out and aborts, its RAG request edge and
+    wait queue entry must be removed in that exact tick's snapshot."""
+    from app.models import SimulationParams
+
+    config = SimulationConfig(
+        processes=[
+            Process(
+                id="P1",
+                name="Long Sync",
+                priority=0,
+                timestamp=1,
+                arrival_tick=0,
+                plan=[Step(resource_id="R1", hold_ticks=3)],
+            ),
+            Process(
+                id="P2",
+                name="Quick Ping",
+                priority=0,
+                timestamp=2,
+                arrival_tick=0,
+                plan=[Step(resource_id="R1", hold_ticks=1)],
+            ),
+        ],
+        resources=[Resource(id="R1", name="Network", instances=1, order=1)],
+        algorithm=AlgorithmName.TIMEOUT_BASED,
+        max_ticks=20,
+        seed=42,
+        params=SimulationParams(timeout=2),
+    )
+    result = SimulationEngine(config).run()
+    assert result.stopped_reason == "completed"
+
+    abort_event = next(
+        e for e in result.logs if e.process_id == "P2" and e.type == EventType.ABORT
+    )
+    snap = result.snapshots[abort_event.tick]
+    assert "P2" not in snap.waiting_processes
+    assert not any(e["from"] == "P2" for e in snap.request_edges)
+    # P1 must still be holding R1 at the timeout tick (tick 1)
+    assert any(e["from"] == "R1" and e["to"] == "P1" for e in snap.hold_edges)

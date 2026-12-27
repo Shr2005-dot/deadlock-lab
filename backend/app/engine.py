@@ -157,6 +157,15 @@ class SimulationEngine:
     def _release_all(self, process_id: str) -> None:
         for resource_id in list(self.process_held[process_id]):
             self._release_resource(process_id, resource_id, force=True)
+        # Also remove from any wait queue and clear RAG request edges so an
+        # aborted waiting process disappears from waiting_processes and request_edges.
+        for resource_id, waiters in self.resource_waiters.items():
+            if process_id in waiters:
+                waiters.remove(process_id)
+                self.rag.remove_request_edge(process_id, resource_id)
+        waiting_for = self.process_waiting_for.get(process_id)
+        if waiting_for:
+            self.rag.remove_request_edge(process_id, waiting_for)
         self.process_held[process_id] = []
         self.process_waiting_for[process_id] = None
         self.process_hold_ticks_left[process_id] = 0
@@ -392,6 +401,10 @@ class SimulationEngine:
             self.rag.remove_assignment_edge(resource_id, victim_id)
         if resource_id in self.process_held[victim_id]:
             self.process_held[victim_id].remove(resource_id)
+        for rid, waiters in self.resource_waiters.items():
+            if victim_id in waiters:
+                waiters.remove(victim_id)
+                self.rag.remove_request_edge(victim_id, rid)
         self.process_status[victim_id] = "aborted"
         self.process_waiting_for[victim_id] = None
         self.process_hold_ticks_left[victim_id] = 0

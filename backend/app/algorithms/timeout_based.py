@@ -66,5 +66,6 @@ class TimeoutBasedAlgorithm(BaseDeadlockAlgorithm):
         for pid in waiting:
             self._wait_ticks[pid] = self._wait_ticks.get(pid, 0) + 1
             if self._wait_ticks[pid] >= timeout:
+                self._wait_ticks.pop(pid, None)
                 to_abort.append(pid)
         return to_abort
