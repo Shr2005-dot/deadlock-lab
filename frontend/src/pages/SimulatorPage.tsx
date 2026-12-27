@@ -1144,89 +1144,106 @@ function StepRow({
   onMoveUp: () => void;
   onMoveDown: () => void;
 }) {
+  const selectedResource = resources.find((r) => r.id === step.resource_id);
+  const fullResourceLabel = selectedResource
+    ? `${selectedResource.name} (${selectedResource.id})`
+    : step.resource_id;
+
   return (
-    <div className="flex items-center gap-1.5 p-1.5 bg-white rounded border">
-      <span className="font-mono text-[10px] text-muted-foreground w-4 text-center shrink-0">
-        {index + 1}.
-      </span>
+    <div className="p-2 bg-white rounded-md border border-slate-200 space-y-1.5">
+      {/* Row 1: Step number + full-width resource selector */}
+      <div className="flex items-start gap-1.5">
+        <span className="font-mono text-[10.5px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 shrink-0 mt-0.5">
+          {index + 1}.
+        </span>
 
-      <Tooltip
-        side="top"
-        wrapperClassName="flex-1 min-w-0"
-        content={
-          <FieldRoleContent
-            title={WORKLOAD_FIELD_ROLES.stepResource.title}
-            simulation={WORKLOAD_FIELD_ROLES.stepResource.simulation}
-            eventLog={WORKLOAD_FIELD_ROLES.stepResource.eventLog}
-          />
-        }
-      >
-        <select
-          value={step.resource_id}
-          onChange={(e) => onUpdate({ resource_id: e.target.value })}
-          aria-label={`Step ${index + 1} resource`}
-          className="w-full min-w-0 h-7 rounded border border-input bg-background px-1.5 text-xs"
-        >
-          {resources.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name} ({r.id})
-            </option>
-          ))}
-        </select>
-      </Tooltip>
-
-      <Tooltip
-        side="top"
-        content={
-          <FieldRoleContent
-            title={WORKLOAD_FIELD_ROLES.holdTicks.title}
-            simulation={WORKLOAD_FIELD_ROLES.holdTicks.simulation}
-            eventLog={WORKLOAD_FIELD_ROLES.holdTicks.eventLog}
-          />
-        }
-      >
-        <div className="flex items-center gap-1 shrink-0 cursor-help">
-          <Input
-            type="number"
-            value={step.hold_ticks}
-            onChange={(e) => onUpdate({ hold_ticks: Math.max(1, Number(e.target.value) || 1) })}
-            min={1}
-            className="w-12 h-7 text-xs font-mono px-1.5"
-            aria-label={`Step ${index + 1} hold ticks`}
-          />
-          <span className="text-[10px] font-semibold text-muted-foreground underline decoration-dotted underline-offset-2">
-            t
-          </span>
+        <div className="flex-1 min-w-0 space-y-1">
+          <Tooltip
+            side="top"
+            wrapperClassName="block w-full"
+            content={
+              <FieldRoleContent
+                title={WORKLOAD_FIELD_ROLES.stepResource.title}
+                simulation={WORKLOAD_FIELD_ROLES.stepResource.simulation}
+                eventLog={WORKLOAD_FIELD_ROLES.stepResource.eventLog}
+              />
+            }
+          >
+            <select
+              value={step.resource_id}
+              onChange={(e) => onUpdate({ resource_id: e.target.value })}
+              aria-label={`Step ${index + 1} resource`}
+              className="w-full min-w-0 h-7 rounded border border-input bg-background px-1.5 text-xs"
+            >
+              {resources.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.id})
+                </option>
+              ))}
+            </select>
+          </Tooltip>
+          <p className="text-[11px] font-medium text-emerald-800 whitespace-normal break-words leading-snug px-0.5">
+            Takes: {fullResourceLabel}
+          </p>
         </div>
-      </Tooltip>
+      </div>
 
-      <div className="flex items-center shrink-0">
-        <button
-          type="button"
-          onClick={onMoveUp}
-          disabled={index === 0}
-          className="h-6 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"
-          aria-label="Move step up"
+      {/* Row 2: Hold ticks + reorder/delete controls */}
+      <div className="flex items-center justify-between gap-2 pl-6 pt-1 border-t border-slate-100">
+        <Tooltip
+          side="top"
+          content={
+            <FieldRoleContent
+              title={WORKLOAD_FIELD_ROLES.holdTicks.title}
+              simulation={WORKLOAD_FIELD_ROLES.holdTicks.simulation}
+              eventLog={WORKLOAD_FIELD_ROLES.holdTicks.eventLog}
+            />
+          }
         >
-          <ChevronUp className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          onClick={onMoveDown}
-          disabled={index === totalSteps - 1}
-          className="h-6 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"
-          aria-label="Move step down"
-        >
-          <ChevronDown className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          onClick={onRemove}
-          className="h-6 w-5 flex items-center justify-center text-muted-foreground hover:text-destructive"
-          aria-label="Remove step"
-        >
-          <Trash2 className="h-3 w-3" />
-        </button>
+          <div className="flex items-center gap-1 shrink-0 cursor-help">
+            <span className="text-[10.5px] text-muted-foreground">Hold</span>
+            <Input
+              type="number"
+              value={step.hold_ticks}
+              onChange={(e) => onUpdate({ hold_ticks: Math.max(1, Number(e.target.value) || 1) })}
+              min={1}
+              className="w-12 h-6 text-xs font-mono px-1.5"
+              aria-label={`Step ${index + 1} hold ticks`}
+            />
+            <span className="text-[10px] font-semibold text-muted-foreground underline decoration-dotted underline-offset-2">
+              t
+            </span>
+          </div>
+        </Tooltip>
+
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={onMoveUp}
+            disabled={index === 0}
+            className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-30"
+            aria-label="Move step up"
+          >
+            <ChevronUp className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onMoveDown}
+            disabled={index === totalSteps - 1}
+            className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-30"
+            aria-label="Move step down"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            className="h-6 w-6 flex items-center justify-center rounded hover:bg-red-50 text-muted-foreground hover:text-destructive"
+            aria-label="Remove step"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );

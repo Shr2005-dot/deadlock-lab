@@ -440,7 +440,9 @@ export function LogPanel({ className }: LogPanelProps) {
                       </span>
                     )}
                   </div>
-                  <p className="text-muted-foreground truncate mt-0.5">{log.message}</p>
+                  <p className="text-muted-foreground whitespace-normal break-words leading-relaxed mt-0.5">
+                    {log.message}
+                  </p>
                 </div>
               </button>
             );
