@@ -310,10 +310,10 @@ export function SimulatorPage() {
       </div>
 
       {/* 3-Column OS Workbench: wide RAG graph center, balanced side panels */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] gap-3">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] gap-3 lg:overflow-hidden">
         {/* LEFT COLUMN: Workload & Algorithm Config */}
-        <aside className="order-2 lg:order-1 min-h-[380px] lg:min-h-0 flex flex-col">
-          <Card className="flex-1 min-h-0 flex flex-col">
+        <aside className="order-2 lg:order-1 min-h-[380px] lg:min-h-0 lg:overflow-hidden flex flex-col">
+          <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
             <Tabs defaultValue="workload" className="flex-1 min-h-0 flex flex-col">
               <CardHeader className="p-3 pb-2 border-b flex-shrink-0">
                 <TabsList className="grid w-full grid-cols-2">
@@ -424,9 +424,9 @@ export function SimulatorPage() {
           </Card>
         </main>
 
-        {/* RIGHT COLUMN: Playback & Event Log (compact beside the wide RAG graph) */}
-        <aside className="order-3 lg:order-3 min-h-[400px] lg:min-h-0 flex flex-col gap-2">
-          <PlaybackControls onPlay={() => void handlePlay()} />
+        {/* RIGHT COLUMN: Playback & Event Log (independent scroll, keeps RAG graph pinned) */}
+        <aside className="order-3 lg:order-3 min-h-[420px] max-h-[560px] lg:max-h-none lg:min-h-0 lg:overflow-hidden flex flex-col gap-2">
+          <PlaybackControls onPlay={() => void handlePlay()} className="flex-shrink-0" />
 
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
             <Tabs defaultValue="logs" className="flex-1 min-h-0 flex flex-col">

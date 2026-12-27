@@ -386,8 +386,12 @@ export function LogPanel({ className }: LogPanelProps) {
         </div>
       )}
 
-      {/* Log List (chronological, click any row to jump to that tick) */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
+      {/* Log List (independent scrollbar; click any row to jump to that tick) */}
+      <div
+        className="event-log-scroll flex-1 min-h-0 overflow-y-scroll overscroll-contain p-2 space-y-1.5"
+        tabIndex={0}
+        aria-label="Event log entries"
+      >
         {visibleLogs.length === 0 ? (
           <div className="py-8 text-center text-xs text-muted-foreground">
             No events match the active filter.

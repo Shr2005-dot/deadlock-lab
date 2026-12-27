@@ -105,6 +105,28 @@
   @apply bg-muted-foreground/50;
 }
 
+/* Dedicated Event Log scrollbar (always clearly visible) */
+.event-log-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+.event-log-scroll::-webkit-scrollbar {
+  width: 9px;
+}
+.event-log-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-left: 1px solid #e2e8f0;
+}
+.event-log-scroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+.event-log-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
 /* Focus styles */
 *:focus-visible {
   @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
