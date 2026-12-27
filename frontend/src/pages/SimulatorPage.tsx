@@ -323,7 +323,7 @@ export function SimulatorPage() {
               </CardHeader>
 
               <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
-                <TabsContent value="workload" className="mt-0 h-full overflow-y-auto p-3.5 space-y-5">
+                <TabsContent value="workload" className="mt-0 h-full overflow-y-auto p-3 space-y-5 bg-slate-50/50">
                   <PresetDropdown
                     presets={presets}
                     loadingPresets={loadingPresets}
@@ -623,26 +623,33 @@ function ResourceForm({
   };
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3 rounded-xl border border-emerald-200/90 bg-emerald-50/30 p-2.5">
+      <div className="flex items-center justify-between pb-1.5 border-b border-emerald-200/70">
         {roleTip(
           "resourcesSection",
-          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 cursor-help decoration-dotted hover:text-foreground">
-            <Database className="h-3.5 w-3.5" />
+          <Label className="text-xs font-semibold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5 cursor-help decoration-dotted hover:text-emerald-700">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm">
+              <Database className="h-3 w-3" />
+            </span>
             Resources ({resources.length})
           </Label>
         )}
-        <Button variant="outline" size="sm" onClick={addResource} className="h-7 px-2 text-xs">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={addResource}
+          className="h-7 px-2 text-xs bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+        >
           <Plus className="h-3.5 w-3.5 mr-1" /> Add
         </Button>
       </div>
 
       {resources.length === 0 ? (
-        <div className="text-center py-5 text-muted-foreground border border-dashed rounded-lg text-xs">
+        <div className="text-center py-5 text-muted-foreground border border-dashed border-emerald-300 rounded-lg bg-white/70 text-xs">
           No resources yet. Click Add to create one.
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {resources.map((resource) => {
             const isSelected = selectedNodeId === resource.id;
             return (
@@ -650,16 +657,16 @@ function ResourceForm({
                 key={resource.id}
                 onClick={() => onSelectNode(isSelected ? undefined : resource.id)}
                 className={cn(
-                  "p-2.5 border rounded-lg bg-slate-50/70 space-y-2 transition-all cursor-pointer",
+                  "p-2.5 rounded-xl bg-white border-2 border-l-4 space-y-2.5 transition-all cursor-pointer shadow-sm",
                   isSelected
-                    ? "border-primary ring-2 ring-primary/20 bg-primary/5"
-                    : "hover:border-slate-300"
+                    ? "border-emerald-500 border-l-emerald-600 ring-2 ring-emerald-500/20 shadow-md"
+                    : "border-emerald-200 border-l-emerald-500 hover:border-emerald-300 hover:shadow"
                 )}
               >
-                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center gap-2 pb-2 border-b border-slate-100" onClick={(e) => e.stopPropagation()}>
                   {roleTip(
                     "resourceId",
-                    <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-white border text-slate-700 shrink-0 cursor-help">
+                    <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 shrink-0 cursor-help">
                       {resource.id}
                     </span>
                   )}
@@ -794,8 +801,8 @@ function ProcessForm({
   };
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3 rounded-xl border border-blue-200/90 bg-blue-50/30 p-2.5">
+      <div className="flex items-center justify-between pb-1.5 border-b border-blue-200/70">
         <Tooltip
           side="right"
           content={
@@ -806,22 +813,29 @@ function ProcessForm({
             />
           }
         >
-          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 cursor-help hover:text-foreground">
-            <Cpu className="h-3.5 w-3.5" />
+          <Label className="text-xs font-semibold uppercase tracking-wider text-blue-900 flex items-center gap-1.5 cursor-help hover:text-blue-700">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm">
+              <Cpu className="h-3 w-3" />
+            </span>
             Processes ({processes.length})
           </Label>
         </Tooltip>
-        <Button variant="outline" size="sm" onClick={addProcess} className="h-7 px-2 text-xs">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={addProcess}
+          className="h-7 px-2 text-xs bg-white border-blue-300 text-blue-800 hover:bg-blue-50"
+        >
           <Plus className="h-3.5 w-3.5 mr-1" /> Add
         </Button>
       </div>
 
       {processes.length === 0 ? (
-        <div className="text-center py-5 text-muted-foreground border border-dashed rounded-lg text-xs">
+        <div className="text-center py-5 text-muted-foreground border border-dashed border-blue-300 rounded-lg bg-white/70 text-xs">
           No processes yet. Click Add to create one.
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {processes.map((process) => {
             const isExpanded = expandedProcesses.has(process.id) || selectedNodeId === process.id;
             const isSelected = selectedNodeId === process.id;
@@ -879,14 +893,19 @@ function ProcessCard({
   return (
     <div
       className={cn(
-        "border rounded-lg bg-slate-50/70 overflow-hidden transition-all",
-        isSelected ? "border-primary ring-2 ring-primary/20 bg-primary/5" : "hover:border-slate-300"
+        "rounded-xl bg-white border-2 border-l-4 overflow-hidden transition-all shadow-sm",
+        isSelected
+          ? "border-blue-500 border-l-blue-600 ring-2 ring-blue-500/20 shadow-md"
+          : "border-blue-200 border-l-blue-500 hover:border-blue-300 hover:shadow"
       )}
     >
       {/* Header Row */}
       <div
         onClick={onSelect}
-        className="flex items-center gap-2 px-2.5 py-2 bg-white border-b cursor-pointer"
+        className={cn(
+          "flex items-center gap-2 px-2.5 py-2 cursor-pointer transition-colors",
+          isExpanded ? "bg-blue-50/70 border-b border-blue-100" : "bg-white hover:bg-blue-50/40"
+        )}
       >
         <button
           type="button"
@@ -894,13 +913,13 @@ function ProcessCard({
             e.stopPropagation();
             onToggle();
           }}
-          className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground shrink-0"
+          className="h-6 w-6 flex items-center justify-center rounded hover:bg-blue-100 text-blue-700 shrink-0"
           aria-label={isExpanded ? `Collapse ${process.name}` : `Expand ${process.name}`}
         >
           {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
 
-        <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 border text-slate-700 shrink-0">
+        <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-blue-100/80 border border-blue-200 text-blue-800 shrink-0">
           {process.id}
         </span>
 
