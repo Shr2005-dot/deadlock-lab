@@ -787,7 +787,7 @@ _presets: list[Preset] = [
     ),
     Preset(
         name="conservative_2pl_atomic_tx",
-        description="Best for Conservative 2PL: two short transactions with known plans acquire locks atomically — zero aborts and only 5 ticks total.",
+        description="Best for Conservative 2PL: transactions acquire all planned resources atomically as an unordered set (no resource order or step priority) — zero aborts.",
         recommended_algorithm=AlgorithmName.CONSERVATIVE_2PL,
         processes=[
             Process(
@@ -804,12 +804,12 @@ _presets: list[Preset] = [
                 priority=0,
                 timestamp=2,
                 arrival_tick=0,
-                plan=[Step(resource_id="R1", hold_ticks=1), Step(resource_id="R2", hold_ticks=1)],
+                plan=[Step(resource_id="R2", hold_ticks=1), Step(resource_id="R1", hold_ticks=1)],
             ),
         ],
         resources=[
-            Resource(id="R1", name="Account DB", instances=1, order=1),
-            Resource(id="R2", name="Ledger Log", instances=1, order=2),
+            Resource(id="R1", name="Account DB", instances=1, order=0),
+            Resource(id="R2", name="Ledger Log", instances=1, order=0),
         ],
         default_max_ticks=40,
     ),
@@ -843,12 +843,12 @@ _presets: list[Preset] = [
     ),
     Preset(
         name="havenders_hybrid_fs_ops",
-        description="Best for HaVenders: compact 2-process filesystem demo with all 3 hybrid rules active (Request All, Release on Deny, Ascending Order).",
+        description="Best for HaVenders: compact 2-process demo using Request All and Release on Deny with no resource priority/order (Ascending Order off).",
         recommended_algorithm=AlgorithmName.HAVENDERS,
         recommended_params={
             "havender_request_all": True,
             "havender_release_on_deny": True,
-            "havender_ascending_order": True,
+            "havender_ascending_order": False,
         },
         processes=[
             Process(
@@ -865,12 +865,12 @@ _presets: list[Preset] = [
                 priority=0,
                 timestamp=2,
                 arrival_tick=0,
-                plan=[Step(resource_id="R1", hold_ticks=1), Step(resource_id="R2", hold_ticks=1)],
+                plan=[Step(resource_id="R2", hold_ticks=1), Step(resource_id="R1", hold_ticks=1)],
             ),
         ],
         resources=[
-            Resource(id="R1", name="Disk", instances=1, order=1),
-            Resource(id="R2", name="Buffer", instances=1, order=2),
+            Resource(id="R1", name="Disk", instances=1, order=0),
+            Resource(id="R2", name="Buffer", instances=1, order=0),
         ],
         default_max_ticks=40,
     ),

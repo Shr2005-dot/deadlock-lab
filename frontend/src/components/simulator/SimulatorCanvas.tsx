@@ -565,15 +565,21 @@ function deriveProcessStateAtTick(
   return map;
 }
 
-function formatPlanSummary(plan: Array<{ resource_id: string; hold_ticks: number }> | undefined): string {
+function formatPlanSummary(
+  plan: Array<{ resource_id: string; hold_ticks: number }> | undefined,
+  unordered = false
+): string {
   if (!plan || plan.length === 0) return "No plan steps";
-  return plan.map((s) => `${s.resource_id}:${s.hold_ticks}t`).join(" → ");
+  const sep = unordered ? " + " : " → ";
+  return plan.map((s) => `${s.resource_id}:${s.hold_ticks}t`).join(sep);
 }
 
 function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
   const {
     processes,
     resources,
+    selectedAlgorithm,
+    params,
     currentTick,
     result,
     liveSnapshot,
@@ -582,6 +588,10 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
     selectedNodeId,
     setSelectedNodeId,
   } = useSimStore();
+
+  const unorderedPlan =
+    selectedAlgorithm === "conservative_2pl" ||
+    (selectedAlgorithm === "havenders" && !params.havender_ascending_order);
 
   const { fitView } = useReactFlow();
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -635,7 +645,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             priority: p.priority,
             timestamp: p.timestamp,
             arrivalTick: p.arrival_tick,
-            planSummary: formatPlanSummary(p.plan),
+            planSummary: formatPlanSummary(p.plan, unorderedPlan),
             isInCycle: false,
             isSelected: selectedNodeId === p.id,
           },
@@ -650,7 +660,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             instances: r.instances,
             held: 0,
             waiting: 0,
-            order: r.order,
+            order: unorderedPlan && r.order === 0 ? undefined : r.order,
             isInCycle: false,
             isSelected: selectedNodeId === r.id,
           },
@@ -664,7 +674,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
           if (!resourceById.has(step.resource_id)) return;
           const key = `${p.id}->${step.resource_id}`;
           const list = edgeStepMap.get(key) ?? [];
-          list.push(`s${idx + 1}:${step.hold_ticks}t`);
+          list.push(unorderedPlan ? `${step.hold_ticks}t` : `s${idx + 1}:${step.hold_ticks}t`);
           edgeStepMap.set(key, list);
         });
       }
@@ -750,7 +760,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             priority: cfg?.priority,
             timestamp: cfg?.timestamp,
             arrivalTick: cfg?.arrival_tick,
-            planSummary: cfg ? formatPlanSummary(cfg.plan) : undefined,
+            planSummary: cfg ? formatPlanSummary(cfg.plan, unorderedPlan) : undefined,
             isInCycle: cycleNodes.has(pid),
             isSelected: selectedNodeId === pid,
           },
@@ -770,7 +780,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             instances: cfg?.instances ?? rawInstances ?? 1,
             held: heldCountByRes[rid] ?? 0,
             waiting: waitCountByRes[rid] ?? 0,
-            order: cfg?.order,
+            order: unorderedPlan && cfg?.order === 0 ? undefined : cfg?.order,
             isInCycle: cycleNodes.has(rid),
             isSelected: selectedNodeId === rid,
           },
@@ -820,6 +830,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
     selectedNodeId,
     cycleNodes,
     cycleEdges,
+    unorderedPlan,
     setNodes,
     setEdges,
   ]);

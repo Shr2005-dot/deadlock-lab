@@ -204,6 +204,10 @@ export function SimulatorPage() {
     else void handlePlay();
   });
 
+  const unorderedPlan =
+    selectedAlgorithm === "conservative_2pl" ||
+    (selectedAlgorithm === "havenders" && !params.havender_ascending_order);
+
   const handleSaveRun = async () => {
     if (!result || savingRun) return;
     setSavingRun(true);
@@ -341,6 +345,7 @@ export function SimulatorPage() {
                     addResource={addResource}
                     removeResource={removeResource}
                     updateResource={updateResource}
+                    unorderedPlan={unorderedPlan}
                   />
 
                   <Separator />
@@ -357,6 +362,7 @@ export function SimulatorPage() {
                     removeStepFromProcess={removeStepFromProcess}
                     moveStepUp={moveStepUp}
                     moveStepDown={moveStepDown}
+                    unorderedPlan={unorderedPlan}
                   />
                 </TabsContent>
 
@@ -595,6 +601,7 @@ function ResourceForm({
   addResource,
   removeResource,
   updateResource,
+  unorderedPlan = false,
 }: {
   resources: Resource[];
   selectedNodeId?: string;
@@ -602,6 +609,7 @@ function ResourceForm({
   addResource: () => void;
   removeResource: (id: string) => void;
   updateResource: (id: string, updates: Partial<Resource>) => void;
+  unorderedPlan?: boolean;
 }) {
   const roleTip = (
     key: string,
@@ -643,6 +651,12 @@ function ResourceForm({
           <Plus className="h-3.5 w-3.5 mr-1" /> Add
         </Button>
       </div>
+
+      {unorderedPlan && (
+        <p className="text-[10.5px] text-emerald-800 bg-white/80 border border-emerald-200/80 rounded-md px-2 py-1 leading-snug">
+          No resource priority/order required for this algorithm.
+        </p>
+      )}
 
       {resources.length === 0 ? (
         <div className="text-center py-5 text-muted-foreground border border-dashed border-emerald-300 rounded-lg bg-white/70 text-xs">
@@ -774,6 +788,7 @@ function ProcessForm({
   removeStepFromProcess,
   moveStepUp,
   moveStepDown,
+  unorderedPlan = false,
 }: {
   processes: Process[];
   resources: Resource[];
@@ -786,6 +801,7 @@ function ProcessForm({
   removeStepFromProcess: (processId: string, stepIndex: number) => void;
   moveStepUp: (processId: string, index: number) => void;
   moveStepDown: (processId: string, index: number) => void;
+  unorderedPlan?: boolean;
 }) {
   const [expandedProcesses, setExpandedProcesses] = React.useState<Set<string>>(
     () => new Set(processes.slice(0, 2).map((p) => p.id))
@@ -854,6 +870,7 @@ function ProcessForm({
                 onRemoveStep={removeStepFromProcess}
                 onMoveStepUp={moveStepUp}
                 onMoveStepDown={moveStepDown}
+                unorderedPlan={unorderedPlan}
               />
             );
           })}
@@ -876,6 +893,7 @@ function ProcessCard({
   onRemoveStep,
   onMoveStepUp,
   onMoveStepDown,
+  unorderedPlan = false,
 }: {
   process: Process;
   resources: Resource[];
@@ -889,6 +907,7 @@ function ProcessCard({
   onRemoveStep: (processId: string, stepIndex: number) => void;
   onMoveStepUp: (processId: string, index: number) => void;
   onMoveStepDown: (processId: string, index: number) => void;
+  unorderedPlan?: boolean;
 }) {
   return (
     <div
@@ -1093,6 +1112,12 @@ function ProcessCard({
               </Button>
             </div>
 
+            {unorderedPlan && process.plan.length > 0 && (
+              <p className="text-[10.5px] text-blue-800 bg-blue-50/70 border border-blue-200/80 rounded-md px-2 py-1 leading-snug">
+                Unordered set — all planned resources have equal priority.
+              </p>
+            )}
+
             {process.plan.length === 0 ? (
               <div className="text-center py-2.5 text-muted-foreground border border-dashed rounded bg-white text-xs">
                 No resource requests in plan
@@ -1106,6 +1131,7 @@ function ProcessCard({
                     index={sIndex}
                     totalSteps={process.plan.length}
                     resources={resources}
+                    unordered={unorderedPlan}
                     onUpdate={(updates) => {
                       const newPlan = [...process.plan];
                       newPlan[sIndex] = { ...newPlan[sIndex], ...updates };
@@ -1130,6 +1156,7 @@ function StepRow({
   index,
   totalSteps,
   resources,
+  unordered = false,
   onUpdate,
   onRemove,
   onMoveUp,
@@ -1139,6 +1166,7 @@ function StepRow({
   index: number;
   totalSteps: number;
   resources: Resource[];
+  unordered?: boolean;
   onUpdate: (updates: Partial<Step>) => void;
   onRemove: () => void;
   onMoveUp: () => void;
@@ -1151,10 +1179,13 @@ function StepRow({
 
   return (
     <div className="p-2 bg-white rounded-md border border-slate-200 space-y-1.5 overflow-hidden">
-      {/* Row 1: Step number + full-width resource selector */}
+      {/* Row 1: Step marker (unordered dot or numbered priority) + full-width resource selector */}
       <div className="flex items-start gap-1.5 min-w-0">
-        <span className="font-mono text-[10.5px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 shrink-0 mt-0.5">
-          {index + 1}.
+        <span
+          className="font-mono text-[10.5px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 shrink-0 mt-0.5"
+          title={unordered ? "No step priority (unordered set)" : `Step ${index + 1}`}
+        >
+          {unordered ? "•" : `${index + 1}.`}
         </span>
 
         <div className="flex-1 min-w-0 space-y-1">
@@ -1217,26 +1248,30 @@ function StepRow({
         </Tooltip>
 
         <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 overflow-hidden shrink-0">
-          <button
-            type="button"
-            onClick={onMoveUp}
-            disabled={index === 0}
-            className="h-6 w-6 flex items-center justify-center border-r border-slate-200 text-muted-foreground hover:bg-slate-100 hover:text-foreground disabled:opacity-30"
-            aria-label="Move step up"
-            title="Move step up"
-          >
-            <ChevronUp className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onMoveDown}
-            disabled={index === totalSteps - 1}
-            className="h-6 w-6 flex items-center justify-center border-r border-slate-200 text-muted-foreground hover:bg-slate-100 hover:text-foreground disabled:opacity-30"
-            aria-label="Move step down"
-            title="Move step down"
-          >
-            <ChevronDown className="h-3.5 w-3.5" />
-          </button>
+          {!unordered && (
+            <>
+              <button
+                type="button"
+                onClick={onMoveUp}
+                disabled={index === 0}
+                className="h-6 w-6 flex items-center justify-center border-r border-slate-200 text-muted-foreground hover:bg-slate-100 hover:text-foreground disabled:opacity-30"
+                aria-label="Move step up"
+                title="Move step up"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onMoveDown}
+                disabled={index === totalSteps - 1}
+                className="h-6 w-6 flex items-center justify-center border-r border-slate-200 text-muted-foreground hover:bg-slate-100 hover:text-foreground disabled:opacity-30"
+                aria-label="Move step down"
+                title="Move step down"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={onRemove}
