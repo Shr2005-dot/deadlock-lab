@@ -190,9 +190,14 @@ export interface Preset {
   recommended_params?: Partial<SimulationParams>;
 }
 
+// Optional remote backend origin (e.g. https://deadlock-lab-5dbbc5d6.fastapicloud.dev).
+// Defaults to relative "/api" so Vite's local dev proxy works out of the box.
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+const API_BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api` : "/api";
+
 // Axios instance
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
@@ -335,8 +340,10 @@ export function streamSimulation(
   config: SimulationConfig,
   handlers: StreamHandlers
 ): { close: () => void } {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${protocol}//${window.location.host}/api/ws/simulate`);
+  const wsUrl = API_ORIGIN
+    ? `${API_ORIGIN.replace(/^http/, "ws")}/api/ws/simulate`
+    : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/api/ws/simulate`;
+  const ws = new WebSocket(wsUrl);
   let closedByClient = false;
   let finished = false;
   let terminalError = false;

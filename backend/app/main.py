@@ -4,6 +4,7 @@ Configures the FastAPI app, CORS middleware, and includes API routers.
 """
 
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,14 +27,25 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS configuration for frontend communication
+# CORS configuration for frontend communication.
+# Set CORS_ORIGINS to a comma-separated list of deployed frontend URLs
+# (e.g. "https://deadlock-lab.vercel.app"). Local dev origins stay allowed.
+_default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+_env_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.environ.get("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+_allow_origins = list(dict.fromkeys([*_default_origins, *_env_origins]))
+_allow_credentials = "*" not in _allow_origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
-    allow_credentials=True,
+    allow_origins=_allow_origins,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
