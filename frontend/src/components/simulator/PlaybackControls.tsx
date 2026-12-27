@@ -61,16 +61,16 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
   };
 
   return (
-    <div className={cn("space-y-3 p-3.5 bg-card border rounded-lg", className)}>
+    <div className={cn("space-y-2.5 p-2.5 bg-card border rounded-lg", className)}>
       {/* Transport Row */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-0.5 min-w-0">
           <Button
             variant="ghost"
             size="icon"
             onClick={resetPlayback}
             disabled={!hasResult || isPlaying || isStreaming}
-            className="h-8 w-8"
+            className="h-7 w-7"
             aria-label="Reset to beginning"
             title="Reset to tick 0"
           >
@@ -81,7 +81,7 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
             size="icon"
             onClick={stepBackward}
             disabled={isPlaying || !canStepBackward}
-            className="h-8 w-8"
+            className="h-7 w-7"
             aria-label="Step back one tick"
             title="Step back 1 tick"
           >
@@ -92,10 +92,10 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
               variant="default"
               size="sm"
               onClick={pause}
-              className="h-8 px-3 gap-1.5"
+              className="h-7 px-2.5 text-xs gap-1"
               aria-label="Pause simulation"
             >
-              <Pause className="h-3.5 w-3.5" />
+              <Pause className="h-3 w-3" />
               Pause
             </Button>
           ) : (
@@ -104,10 +104,10 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
               size="sm"
               onClick={handlePlayClick}
               disabled={isStreaming}
-              className="h-8 px-3 gap-1.5"
+              className="h-7 px-2.5 text-xs gap-1"
               aria-label={atEnd ? "Replay simulation" : "Play simulation"}
             >
-              <Play className="h-3.5 w-3.5" />
+              <Play className="h-3 w-3" />
               {atEnd ? "Replay" : "Play"}
             </Button>
           )}
@@ -116,7 +116,7 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
             size="icon"
             onClick={stepForward}
             disabled={isPlaying || !canStepForward}
-            className="h-8 w-8"
+            className="h-7 w-7"
             aria-label="Step forward one tick"
             title="Step forward 1 tick"
           >
@@ -127,7 +127,7 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
             size="icon"
             onClick={() => setCurrentTick(totalTicks)}
             disabled={!hasResult || isPlaying || isStreaming || currentTick >= totalTicks}
-            className="h-8 w-8"
+            className="h-7 w-7"
             aria-label="Jump to end"
             title="Jump to final tick"
           >
@@ -135,8 +135,8 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
           </Button>
         </div>
 
-        <span className="text-xs font-mono font-medium text-foreground bg-muted px-2 py-1 rounded border">
-          {currentTick} / {hasResult ? totalTicks : "—"}
+        <span className="text-[11px] font-mono font-medium text-foreground bg-muted px-1.5 py-0.5 rounded border shrink-0 tabular-nums">
+          {currentTick}/{hasResult ? totalTicks : "—"}
         </span>
       </div>
 
@@ -166,10 +166,10 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
       </div>
 
       {/* Speed + Jump to Tick */}
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="text-muted-foreground shrink-0">Speed</span>
-          <div className="flex-1 max-w-[120px]">
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <span className="text-muted-foreground shrink-0">Spd</span>
+          <div className="flex-1 min-w-[44px]">
             <Slider
               value={[speed]}
               onValueChange={([v]) => setSpeed(v)}
@@ -178,12 +178,12 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
               step={0.5}
             />
           </div>
-          <span className="font-mono text-foreground w-10 shrink-0">{speed.toFixed(1)}x</span>
+          <span className="font-mono text-foreground shrink-0 tabular-nums">{speed.toFixed(1)}x</span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <label htmlFor="tick-input" className="text-muted-foreground">
-            Tick:
+            t:
           </label>
           <input
             id="tick-input"
@@ -196,7 +196,7 @@ export function PlaybackControls({ className, onPlay }: PlaybackControlsProps) {
             }}
             min={0}
             max={totalTicks}
-            className="w-16 px-2 py-1 text-xs font-mono border rounded bg-background disabled:opacity-50"
+            className="w-12 px-1.5 py-0.5 text-[11px] font-mono border rounded bg-background disabled:opacity-50"
           />
         </div>
       </div>
@@ -294,29 +294,31 @@ export function LogPanel({ className }: LogPanelProps) {
   return (
     <div className={cn("flex flex-col flex-1 min-h-0 bg-card border rounded-lg overflow-hidden", className)}>
       {/* Log Header */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b bg-muted/40">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-semibold text-foreground">
-            {visibleLogs.length} / {logs.length} events
+      <div className="flex flex-col gap-1.5 px-2.5 py-2 border-b bg-muted/40">
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+          <span className="text-[11px] font-semibold text-foreground truncate tabular-nums">
+            {visibleLogs.length}/{logs.length} events
           </span>
-          {currentTickCount > 0 && (
-            <span className="px-1.5 py-0.5 text-[11px] bg-primary/10 text-primary border border-primary/20 rounded font-mono">
-              {currentTickCount} @ t={activeTick}
-            </span>
-          )}
-          {isLiveView && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700 font-semibold">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-ping" />
-              LIVE
-            </span>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {currentTickCount > 0 && (
+              <span className="px-1.5 py-0.5 text-[10px] bg-primary/10 text-primary border border-primary/20 rounded font-mono whitespace-nowrap">
+                {currentTickCount} @ t={activeTick}
+              </span>
+            )}
+            {isLiveView && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700 font-semibold">
+                <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-ping" />
+                LIVE
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1">
           <Button
             variant={showFilters || hiddenTypes.size > 0 ? "secondary" : "ghost"}
             size="sm"
-            className="h-7 px-2 text-xs gap-1"
+            className="h-6 px-1.5 text-[11px] gap-1"
             onClick={() => setShowFilters((v) => !v)}
           >
             <Filter className="h-3 w-3" />
@@ -325,7 +327,7 @@ export function LogPanel({ className }: LogPanelProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs gap-1"
+            className="h-6 px-1.5 text-[11px] gap-1"
             onClick={() => downloadTextFile("deadlocklab-logs.csv", logsToCsv(logs))}
             title="Export log as CSV"
           >
@@ -335,7 +337,7 @@ export function LogPanel({ className }: LogPanelProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs gap-1"
+            className="h-6 px-1.5 text-[11px] gap-1"
             disabled={!result}
             onClick={() => {
               if (!result) return;

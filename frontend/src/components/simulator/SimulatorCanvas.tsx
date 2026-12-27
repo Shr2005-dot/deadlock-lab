@@ -93,62 +93,102 @@ const PROCESS_STATUS_STYLE: Record<
 };
 
 const ProcessNode = React.memo(({ data }: { data: any }) => {
-  const { id, label, status, restarts, isInCycle, isSelected, stepCount } = data;
+  const {
+    id,
+    label,
+    status,
+    restarts,
+    isInCycle,
+    isSelected,
+    priority,
+    timestamp,
+    arrivalTick,
+    planSummary,
+  } = data;
   const st = PROCESS_STATUS_STYLE[status] ?? PROCESS_STATUS_STYLE.ready;
 
   return (
     <div
       className={cn(
-        "group relative flex items-center gap-2.5 pl-2.5 pr-3.5 py-2 rounded-2xl border bg-white/95 backdrop-blur-sm transition-all duration-150 min-w-[168px] max-w-[215px] select-none cursor-pointer",
-        "hover:-translate-y-0.5 hover:shadow-md",
+        "group relative flex flex-col gap-1.5 px-3 py-2 rounded-2xl border bg-white/95 backdrop-blur-sm transition-shadow duration-150 min-w-[204px] max-w-[250px] select-none cursor-grab active:cursor-grabbing",
+        "hover:shadow-md",
         isInCycle
           ? "border-red-500 ring-4 ring-red-500/20 shadow-[0_4px_16px_rgba(220,38,38,0.22)]"
           : cn(st.border, st.glow),
         isSelected && !isInCycle && "ring-4 ring-primary/20 border-primary"
       )}
     >
-      {/* Circular Process Avatar */}
-      <div
-        className={cn(
-          "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold uppercase shadow-sm",
-          isInCycle ? "bg-red-600 text-white" : st.avatar
-        )}
-      >
-        {String(id).slice(0, 3)}
-        <span
+      <div className="flex items-center gap-2.5">
+        {/* Circular Process Avatar */}
+        <div
           className={cn(
-            "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white",
-            isInCycle ? "bg-red-500 animate-pulse" : st.dot
+            "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-bold uppercase shadow-sm",
+            isInCycle ? "bg-red-600 text-white" : st.avatar
           )}
-        />
-      </div>
-
-      {/* Text & Status */}
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="text-xs font-semibold text-slate-900 truncate leading-none">
-          {label}
-        </div>
-        <div className="flex items-center gap-1.5">
+        >
+          {String(id).slice(0, 3)}
           <span
             className={cn(
-              "inline-flex items-center px-1.5 py-[1px] rounded-full border text-[10px] font-medium leading-tight",
-              isInCycle ? "bg-red-50 text-red-700 border-red-200" : st.badge
+              "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white",
+              isInCycle ? "bg-red-500 animate-pulse" : st.dot
             )}
-          >
-            {isInCycle ? "Deadlock" : st.label}
-          </span>
-          {restarts > 0 ? (
-            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-red-600 font-semibold">
-              <RotateCw className="h-2.5 w-2.5" />
-              {restarts}
+          />
+        </div>
+
+        {/* Name & Status */}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="text-xs font-semibold text-slate-900 truncate leading-none" title={label}>
+            {label}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span
+              className={cn(
+                "inline-flex items-center px-1.5 py-[1px] rounded-full border text-[10px] font-medium leading-tight",
+                isInCycle ? "bg-red-50 text-red-700 border-red-200" : st.badge
+              )}
+            >
+              {isInCycle ? "Deadlock" : st.label}
             </span>
-          ) : stepCount !== undefined ? (
-            <span className="text-[10px] text-slate-400 font-mono">
-              {stepCount} step{stepCount === 1 ? "" : "s"}
-            </span>
-          ) : null}
+            <span className="font-mono text-[9.5px] text-slate-400 truncate">{id}</span>
+            {restarts > 0 && (
+              <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-red-600 font-semibold ml-auto">
+                <RotateCw className="h-2.5 w-2.5" />
+                {restarts}
+              </span>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Live Process Attributes (Priority, Timestamp, Arrival, Plan Hold Time) */}
+      {(priority !== undefined || timestamp !== undefined || arrivalTick !== undefined) && (
+        <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100 font-mono text-[9.5px] text-slate-600 tabular-nums">
+          {priority !== undefined && (
+            <span className="px-1.5 py-[1px] rounded bg-slate-100 border border-slate-200/80" title="Priority">
+              P:{priority}
+            </span>
+          )}
+          {timestamp !== undefined && (
+            <span className="px-1.5 py-[1px] rounded bg-slate-100 border border-slate-200/80" title="Timestamp">
+              TS:{timestamp}
+            </span>
+          )}
+          {arrivalTick !== undefined && (
+            <span className="px-1.5 py-[1px] rounded bg-slate-100 border border-slate-200/80" title="Arrival tick">
+              Arr:{arrivalTick}
+            </span>
+          )}
+        </div>
+      )}
+
+      {planSummary && (
+        <div
+          className="font-mono text-[9.5px] text-slate-500 truncate px-1.5 py-[2px] rounded bg-blue-50/60 border border-blue-100"
+          title={planSummary}
+        >
+          {planSummary}
+        </div>
+      )}
 
       {/* Request outgoing (Process -> Resource) */}
       <Handle
@@ -526,6 +566,11 @@ function deriveProcessStateAtTick(
   return map;
 }
 
+function formatPlanSummary(plan: Array<{ resource_id: string; hold_ticks: number }> | undefined): string {
+  if (!plan || plan.length === 0) return "No plan steps";
+  return plan.map((s) => `${s.resource_id}:${s.hold_ticks}t`).join(" → ");
+}
+
 function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
   const {
     processes,
@@ -534,6 +579,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
     result,
     liveSnapshot,
     isStreaming,
+    isPlaying,
     selectedNodeId,
     setSelectedNodeId,
   } = useSimStore();
@@ -542,6 +588,8 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const userPositionsRef = React.useRef<Map<string, { x: number; y: number }>>(new Map());
+  const userMovedViewportRef = React.useRef(false);
 
   const snapshot: Snapshot | undefined = React.useMemo(() => {
     if (liveSnapshot) return liveSnapshot;
@@ -569,8 +617,8 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
       const pCount = processes.length;
       const rCount = resources.length;
       const maxCount = Math.max(pCount, rCount, 1);
-      const spacingY = maxCount >= 5 ? 86 : 96;
-      const colGapX = maxCount >= 4 ? 340 : 310;
+      const spacingY = maxCount >= 5 ? 116 : 124;
+      const colGapX = maxCount >= 4 ? 420 : 380;
       const totalHeight = (maxCount - 1) * spacingY;
       const pStartY = 24 + (totalHeight - Math.max(0, pCount - 1) * spacingY) / 2;
       const rStartY = 24 + (totalHeight - Math.max(0, rCount - 1) * spacingY) / 2;
@@ -579,13 +627,16 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
         ...processes.map((p, idx) => ({
           id: p.id,
           type: "process",
-          position: { x: 40, y: pStartY + idx * spacingY },
+          position: userPositionsRef.current.get(p.id) ?? { x: 40, y: pStartY + idx * spacingY },
           data: {
             id: p.id,
             label: p.name || p.id,
             status: "ready",
             restarts: 0,
-            stepCount: p.plan.length,
+            priority: p.priority,
+            timestamp: p.timestamp,
+            arrivalTick: p.arrival_tick,
+            planSummary: formatPlanSummary(p.plan),
             isInCycle: false,
             isSelected: selectedNodeId === p.id,
           },
@@ -593,7 +644,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
         ...resources.map((r, idx) => ({
           id: r.id,
           type: "resource",
-          position: { x: 40 + colGapX, y: rStartY + idx * spacingY },
+          position: userPositionsRef.current.get(r.id) ?? { x: 40 + colGapX, y: rStartY + idx * spacingY },
           data: {
             id: r.id,
             label: r.name || r.id,
@@ -608,19 +659,19 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
       ];
 
       // Deduplicate edge labels if a process references the same resource multiple times
-      const edgeStepMap = new Map<string, number[]>();
+      const edgeStepMap = new Map<string, string[]>();
       for (const p of processes) {
         p.plan.forEach((step, idx) => {
           if (!resourceById.has(step.resource_id)) return;
           const key = `${p.id}->${step.resource_id}`;
           const list = edgeStepMap.get(key) ?? [];
-          list.push(idx + 1);
+          list.push(`s${idx + 1}:${step.hold_ticks}t`);
           edgeStepMap.set(key, list);
         });
       }
 
       const previewEdges: Edge[] = Array.from(edgeStepMap.entries()).map(
-        ([key, stepNums]) => {
+        ([key, stepLabels]) => {
           const [source, target] = key.split("->");
           return {
             id: `preview-${key}`,
@@ -629,7 +680,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             sourceHandle: "req-out",
             targetHandle: "req-in",
             type: "preview",
-            data: { label: `step ${stepNums.join(",")}` },
+            data: { label: stepLabels.join(", ") },
           };
         }
       );
@@ -640,6 +691,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
     }
 
     // SIMULATION / LIVE STREAMING MODE
+    // Always reflect live store edits (names, priority, timestamp, arrival, plan, order, instances)
     const rawNodes = snapshot.rag_json?.nodes ?? [];
     const ragProcIds: string[] = [];
     const ragResIds: string[] = [];
@@ -654,8 +706,9 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
       else ragResIds.push(rn.id);
     }
 
-    const procIds = ragProcIds.length ? ragProcIds : processes.map((p) => p.id);
-    const resIds = ragResIds.length ? ragResIds : resources.map((r) => r.id);
+    // Keep current store order & include any newly added/renamed processes & resources
+    const procIds = Array.from(new Set([...processes.map((p) => p.id), ...ragProcIds]));
+    const resIds = Array.from(new Set([...resources.map((r) => r.id), ...ragResIds]));
 
     const procStates = deriveProcessStateAtTick(
       procIds,
@@ -674,8 +727,8 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
     }
 
     const maxCount = Math.max(procIds.length, resIds.length, 1);
-    const spacingY = maxCount >= 5 ? 86 : 96;
-    const colGapX = maxCount >= 4 ? 340 : 310;
+    const spacingY = maxCount >= 5 ? 116 : 124;
+    const colGapX = maxCount >= 4 ? 420 : 380;
     const totalHeight = (maxCount - 1) * spacingY;
     const pStartY = 24 + (totalHeight - Math.max(0, procIds.length - 1) * spacingY) / 2;
     const rStartY = 24 + (totalHeight - Math.max(0, resIds.length - 1) * spacingY) / 2;
@@ -689,12 +742,16 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
         return {
           id: pid,
           type: "process",
-          position: { x: 40, y: pStartY + idx * spacingY },
+          position: userPositionsRef.current.get(pid) ?? { x: 40, y: pStartY + idx * spacingY },
           data: {
             id: pid,
             label: cfg?.name || pid,
             status: st.status,
             restarts: st.restarts,
+            priority: cfg?.priority,
+            timestamp: cfg?.timestamp,
+            arrivalTick: cfg?.arrival_tick,
+            planSummary: cfg ? formatPlanSummary(cfg.plan) : undefined,
             isInCycle: cycleNodes.has(pid),
             isSelected: selectedNodeId === pid,
           },
@@ -707,7 +764,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
         return {
           id: rid,
           type: "resource",
-          position: { x: 40 + colGapX, y: rStartY + idx * spacingY },
+          position: userPositionsRef.current.get(rid) ?? { x: 40 + colGapX, y: rStartY + idx * spacingY },
           data: {
             id: rid,
             label: cfg?.name || rid,
@@ -722,8 +779,10 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
       }),
     ];
 
+    const validNodeIds = new Set(builtNodes.map((n) => n.id));
     const builtEdges: Edge[] = [];
     for (const he of snapshot.hold_edges ?? []) {
+      if (!validNodeIds.has(he.from) || !validNodeIds.has(he.to)) continue;
       const key = `${he.from}->${he.to}`;
       const inCycle = cycleEdges.has(key);
       builtEdges.push({
@@ -737,6 +796,7 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
       });
     }
     for (const re of snapshot.request_edges ?? []) {
+      if (!validNodeIds.has(re.from) || !validNodeIds.has(re.to)) continue;
       const key = `${re.from}->${re.to}`;
       const inCycle = cycleEdges.has(key);
       builtEdges.push({
@@ -767,26 +827,37 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
 
   const frameGraph = React.useCallback(
     (duration = 200) => {
-      fitView({ padding: 0.16, maxZoom: 1.05, duration });
+      userMovedViewportRef.current = false;
+      fitView({ padding: 0.14, maxZoom: 1.05, duration });
     },
     [fitView]
   );
 
-  // Refit view when topology size or simulation mode changes
+  // Refit view when topology changes (new preset / added or removed nodes / preview<->sim)
   const topologyKey = `${processes.map((p) => p.id).join(",")}|${resources.map((r) => r.id).join(",")}|${isPreview ? "prev" : "sim"}`;
   React.useEffect(() => {
-    const id = window.requestAnimationFrame(() => frameGraph(200));
-    return () => window.cancelAnimationFrame(id);
+    userMovedViewportRef.current = false;
+    const raf = window.requestAnimationFrame(() => frameGraph(180));
+    const timer = window.setTimeout(() => {
+      if (!userMovedViewportRef.current) frameGraph(0);
+    }, 140);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
   }, [topologyKey, frameGraph]);
 
-  // Keep graph crisply framed when container resizes
+  // Reframe on container resize only if the user hasn't manually moved/zoomed the viewport
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     let raf = 0;
     const ro = new ResizeObserver(() => {
+      if (userMovedViewportRef.current) return;
       window.cancelAnimationFrame(raf);
-      raf = window.requestAnimationFrame(() => frameGraph(0));
+      raf = window.requestAnimationFrame(() => {
+        if (!userMovedViewportRef.current) frameGraph(0);
+      });
     });
     ro.observe(el);
     return () => {
@@ -831,7 +902,11 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             </span>
           ) : isPreview ? (
             <span className="px-2 py-0.5 rounded-full bg-white border text-slate-500 text-[10.5px] font-medium">
-              Preview
+              Preview · Drag &amp; zoom
+            </span>
+          ) : !isPlaying ? (
+            <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white border text-slate-500 text-[10.5px] font-medium">
+              Paused · Drag &amp; zoom
             </span>
           ) : null}
 
@@ -932,20 +1007,31 @@ function SimulatorCanvasInner({ className }: SimulatorCanvasProps) {
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
+            onNodeDragStop={(_e, node) => {
+              userPositionsRef.current.set(node.id, { x: node.position.x, y: node.position.y });
+            }}
+            onMoveStart={(event) => {
+              if (event) userMovedViewportRef.current = true;
+            }}
             onNodeClick={(_e, node) =>
               setSelectedNodeId(selectedNodeId === node.id ? undefined : node.id)
             }
             onPaneClick={() => setSelectedNodeId(undefined)}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
+            nodesDraggable={!isPlaying}
+            panOnDrag
+            zoomOnScroll
+            zoomOnPinch
+            zoomOnDoubleClick
             fitView
-            fitViewOptions={{ padding: 0.16, maxZoom: 1.05 }}
-            minZoom={0.35}
-            maxZoom={1.75}
+            fitViewOptions={{ padding: 0.14, maxZoom: 1.05 }}
+            minZoom={0.2}
+            maxZoom={2.5}
             proOptions={{ hideAttribution: true }}
           >
             <Background variant={BackgroundVariant.Dots} color="#cbd5e1" gap={20} size={1.15} />
-            <Controls showInteractive={false} position="bottom-left" />
+            <Controls showInteractive={false} showZoom showFitView position="bottom-left" />
             {showMiniMap && (
               <MiniMap
                 pannable

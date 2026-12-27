@@ -309,10 +309,10 @@ export function SimulatorPage() {
         </div>
       </div>
 
-      {/* 3-Column OS Workbench: RAG Graph first on smaller screens, center on desktop */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+      {/* 3-Column OS Workbench: wide RAG graph center, compact side panels */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_240px] xl:grid-cols-[280px_minmax(0,1fr)_255px] gap-3">
         {/* LEFT COLUMN: Workload & Algorithm Config */}
-        <aside className="order-2 lg:order-1 lg:col-span-3 min-h-[380px] lg:min-h-0 flex flex-col">
+        <aside className="order-2 lg:order-1 min-h-[380px] lg:min-h-0 flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col">
             <Tabs defaultValue="workload" className="flex-1 min-h-0 flex flex-col">
               <CardHeader className="p-3 pb-2 border-b flex-shrink-0">
@@ -384,7 +384,7 @@ export function SimulatorPage() {
         </aside>
 
         {/* CENTER COLUMN: Resource Allocation Graph */}
-        <main className="order-1 lg:order-2 lg:col-span-5 xl:col-span-6 min-h-[400px] lg:min-h-0 flex flex-col">
+        <main className="order-1 lg:order-2 min-h-[420px] lg:min-h-0 flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden shadow-sm">
             <CardHeader className="px-3.5 py-2.5 border-b flex-shrink-0 bg-card">
               <div className="flex items-center justify-between gap-2">
@@ -424,8 +424,8 @@ export function SimulatorPage() {
           </Card>
         </main>
 
-        {/* RIGHT COLUMN: Playback & Event Log (besides the RAG graph) */}
-        <aside className="order-3 lg:order-3 lg:col-span-4 xl:col-span-3 min-h-[420px] lg:min-h-0 flex flex-col gap-2.5">
+        {/* RIGHT COLUMN: Playback & Event Log (compact beside the wide RAG graph) */}
+        <aside className="order-3 lg:order-3 min-h-[400px] lg:min-h-0 flex flex-col gap-2">
           <PlaybackControls onPlay={() => void handlePlay()} />
 
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
