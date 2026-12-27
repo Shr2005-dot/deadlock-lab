@@ -39,20 +39,24 @@ class HavendersAlgorithm(BaseDeadlockAlgorithm):
     )
     breaks_coffman_condition = "Hold and Wait / Circular Wait"
 
-    def _all_planned_free(self, ctx: AlgorithmContext) -> bool:
-        """Return True if every resource in ``ctx.planned_resources`` is free.
-
-        The context only reports allocated count for the *requested*
-        resource, so we conservatively treat unlisted planned resources as
-        potentially held. The engine re-evaluates on retry.
-        """
-        for rid in ctx.planned_resources:
-            if rid == ctx.requested_resource_id:
+    def _busy_planned_resources(self, ctx: AlgorithmContext) -> List[str]:
+        """Return planned resources that currently have no free instances."""
+        busy: List[str] = []
+        for rid in dict.fromkeys(ctx.planned_resources):
+            if (
+                rid in ctx.all_resource_instances
+                and rid in ctx.all_resource_allocated
+            ):
+                if ctx.all_resource_allocated[rid] >= ctx.all_resource_instances[rid]:
+                    busy.append(rid)
+            elif rid == ctx.requested_resource_id:
                 if ctx.resource_allocated_count >= ctx.resource_instances:
-                    return False
-            # Other planned resources cannot be verified from context alone;
-            # assume they may be held unless proven otherwise on retry.
-        return True
+                    busy.append(rid)
+        return busy
+
+    def _all_planned_free(self, ctx: AlgorithmContext) -> bool:
+        """Return True if every resource in ``ctx.planned_resources`` has a free instance."""
+        return len(self._busy_planned_resources(ctx)) == 0
 
     def on_request(self, ctx: AlgorithmContext) -> Decision:
         """Decide using the enabled Havender's rules.
@@ -87,15 +91,17 @@ class HavendersAlgorithm(BaseDeadlockAlgorithm):
 
         # Rule (a): request all resources at once (when holding nothing)
         if request_all and not ctx.requester_held_resources:
-            if not self._all_planned_free(ctx):
+            busy = self._busy_planned_resources(ctx)
+            if busy:
+                busy_str = ", ".join(busy)
                 if release_on_deny:
                     return Decision(
                         type=DecisionType.ABORT,
-                        message="not all planned resources free; release all and retry",
+                        message=f"not all planned resources free ({busy_str} busy); release all and retry",
                     )
                 return Decision(
                     type=DecisionType.WAIT,
-                    message="not all planned resources free; waiting holding nothing",
+                    message=f"not all planned resources free ({busy_str} busy); waiting holding nothing",
                 )
 
         # Normal grant / wait decision

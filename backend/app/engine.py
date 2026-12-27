@@ -170,8 +170,52 @@ class SimulationEngine:
         self.process_waiting_for[process_id] = None
         self.process_hold_ticks_left[process_id] = 0
 
+    def _uses_atomic_acquire(self) -> bool:
+        """True when the algorithm acquires all planned resources atomically upfront."""
+        return self.config.algorithm == AlgorithmName.CONSERVATIVE_2PL or (
+            self.config.algorithm == AlgorithmName.HAVENDERS
+            and bool(self.config.params.havender_request_all)
+        )
+
+    def _resource_allocation_maps(self) -> tuple[Dict[str, int], Dict[str, int]]:
+        instances = {rid: r.instances for rid, r in self.resources.items()}
+        allocated = {
+            rid: sum(holders.values())
+            for rid, holders in self.resource_holders.items()
+        }
+        return instances, allocated
+
+    def _grant_atomic_set(self, process_id: str, from_wait_queue: bool = False) -> None:
+        """Atomically grant every unique resource in the process's plan."""
+        p = self.processes[process_id]
+        unique_rids = list(dict.fromkeys(s.resource_id for s in p.plan))
+        max_hold = max((s.hold_ticks for s in p.plan), default=1)
+        for rid in unique_rids:
+            holders = self.resource_holders[rid]
+            holders[process_id] = holders.get(process_id, 0) + 1
+            self.rag.add_assignment_edge(rid, process_id)
+            self.process_held[process_id].append(rid)
+            suffix = " (from wait queue, atomic set)" if from_wait_queue else " (atomic set)"
+            self._log(
+                self.tick,
+                EventType.GRANT,
+                process_id,
+                rid,
+                f"{process_id} granted {rid}{suffix}",
+            )
+            self.stats[process_id].grants_received += 1
+        self.process_status[process_id] = "holding"
+        self.process_waiting_for[process_id] = None
+        self.process_hold_ticks_left[process_id] = max_hold
+        self.process_step_idx[process_id] = len(p.plan)
+        self._mark_progress()
+
     def _release_resource(
-        self, process_id: str, resource_id: str, force: bool = False
+        self,
+        process_id: str,
+        resource_id: str,
+        force: bool = False,
+        notify_waiters: bool = True,
     ) -> None:
         holders = self.resource_holders[resource_id]
         if process_id in holders:
@@ -193,7 +237,8 @@ class SimulationEngine:
                 resource_id,
                 f"{process_id} released {resource_id}",
             )
-            self._try_all_waiters()
+            if notify_waiters:
+                self._try_all_waiters()
 
     def _try_all_waiters(self) -> None:
         """Re-evaluate every resource's wait queue after any release.
@@ -216,6 +261,7 @@ class SimulationEngine:
         for pid in waiters:
             if allocated >= resource.instances:
                 break
+            all_instances, all_allocated = self._resource_allocation_maps()
             ctx = AlgorithmContext(
                 tick=self.tick,
                 requesting_process_id=pid,
@@ -234,29 +280,35 @@ class SimulationEngine:
                 },
                 planned_resources=[s.resource_id for s in self.processes[pid].plan],
                 resource_orders={rid: r.order for rid, r in self.resources.items()},
+                all_resource_instances=all_instances,
+                all_resource_allocated=all_allocated,
             )
             decision = self.algorithm.on_request(ctx)
             if decision.type == DecisionType.GRANT:
                 self.resource_waiters[resource_id].remove(pid)
                 self.rag.remove_request_edge(pid, resource_id)
-                holders[pid] = holders.get(pid, 0) + 1
-                allocated += 1
-                self.rag.add_assignment_edge(resource_id, pid)
-                self.process_held[pid].append(resource_id)
-                self.process_status[pid] = "holding"
-                self.process_waiting_for[pid] = None
-                self.process_hold_ticks_left[pid] = self._get_hold_ticks(
-                    pid, resource_id
-                )
-                self._log(
-                    self.tick,
-                    EventType.GRANT,
-                    pid,
-                    resource_id,
-                    f"{pid} granted {resource_id} (from wait queue)",
-                )
-                self.stats[pid].grants_received += 1
-                self._mark_progress()
+                if self._uses_atomic_acquire() and not self.process_held[pid]:
+                    self._grant_atomic_set(pid, from_wait_queue=True)
+                    allocated = sum(holders.values())
+                else:
+                    holders[pid] = holders.get(pid, 0) + 1
+                    allocated += 1
+                    self.rag.add_assignment_edge(resource_id, pid)
+                    self.process_held[pid].append(resource_id)
+                    self.process_status[pid] = "holding"
+                    self.process_waiting_for[pid] = None
+                    self.process_hold_ticks_left[pid] = self._get_hold_ticks(
+                        pid, resource_id
+                    )
+                    self._log(
+                        self.tick,
+                        EventType.GRANT,
+                        pid,
+                        resource_id,
+                        f"{pid} granted {resource_id} (from wait queue)",
+                    )
+                    self.stats[pid].grants_received += 1
+                    self._mark_progress()
             else:
                 break
 
@@ -288,6 +340,7 @@ class SimulationEngine:
         step = p.plan[idx]
         resource_id = step.resource_id
 
+        all_instances, all_allocated = self._resource_allocation_maps()
         ctx = AlgorithmContext(
             tick=self.tick,
             requesting_process_id=process_id,
@@ -310,6 +363,8 @@ class SimulationEngine:
             },
             planned_resources=[s.resource_id for s in p.plan],
             resource_orders={rid: r.order for rid, r in self.resources.items()},
+            all_resource_instances=all_instances,
+            all_resource_allocated=all_allocated,
         )
 
         self._log(
@@ -323,9 +378,12 @@ class SimulationEngine:
         decision = self.algorithm.on_request(ctx)
 
         if decision.type == DecisionType.GRANT:
-            self._grant(process_id, resource_id)
+            if self._uses_atomic_acquire() and not self.process_held[process_id]:
+                self._grant_atomic_set(process_id)
+            else:
+                self._grant(process_id, resource_id)
         elif decision.type == DecisionType.WAIT:
-            self._wait(process_id, resource_id)
+            self._wait(process_id, resource_id, decision.message)
         elif decision.type == DecisionType.ABORT:
             self._abort(process_id, decision.message)
         elif decision.type == DecisionType.PREEMPT:
@@ -352,17 +410,18 @@ class SimulationEngine:
         self.stats[process_id].grants_received += 1
         self._mark_progress()
 
-    def _wait(self, process_id: str, resource_id: str) -> None:
+    def _wait(self, process_id: str, resource_id: str, reason: str = "") -> None:
         self.resource_waiters[resource_id].append(process_id)
         self.process_status[process_id] = "waiting"
         self.process_waiting_for[process_id] = resource_id
         self.rag.add_request_edge(process_id, resource_id)
+        detail = f" ({reason})" if reason else ""
         self._log(
             self.tick,
             EventType.WAIT,
             process_id,
             resource_id,
-            f"{process_id} waiting for {resource_id}",
+            f"{process_id} waiting for {resource_id}{detail}",
         )
         self.stats[process_id].waits += 1
 
@@ -463,16 +522,22 @@ class SimulationEngine:
             for pid, status in self.process_status.items()
             if status == "holding"
         ]
+        released_any = False
         for pid in holding_pids:
             if self.process_status[pid] != "holding":
                 continue
             self.process_hold_ticks_left[pid] -= 1
             if self.process_hold_ticks_left[pid] <= 0:
                 for resource_id in list(self.process_held[pid]):
-                    self._release_resource(pid, resource_id)
-                self.process_step_idx[pid] += 1
+                    self._release_resource(pid, resource_id, notify_waiters=False)
+                    released_any = True
+                # For atomic upfront acquisition, step_idx already points to len(plan).
+                if not self._uses_atomic_acquire():
+                    self.process_step_idx[pid] += 1
                 self.process_status[pid] = "running"
                 self._mark_progress()
+        if released_any:
+            self._try_all_waiters()
 
     def _tick_waiting(self) -> None:
         for pid, status in self.process_status.items():

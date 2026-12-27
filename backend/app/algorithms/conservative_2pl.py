@@ -51,18 +51,19 @@ class Conservative2PLAlgorithm(BaseDeadlockAlgorithm):
                     message="subsequent request in acquired set",
                 )
             # First request: check that ALL planned resources are free
-            all_free = all(
-                self._resource_is_free(rid, ctx)
-                for rid in ctx.planned_resources
-            )
-            if all_free:
+            busy = [
+                rid
+                for rid in dict.fromkeys(ctx.planned_resources)
+                if not self._resource_is_free(rid, ctx)
+            ]
+            if not busy:
                 return Decision(
                     type=DecisionType.GRANT,
-                    message="all planned resources free",
+                    message="all planned resources free; acquiring full set atomically",
                 )
             return Decision(
                 type=DecisionType.WAIT,
-                message="not all planned resources free, waiting holding nothing",
+                message=f"planned resource(s) busy ({', '.join(busy)}); waiting holding nothing",
             )
 
         # Current resource not available
@@ -78,18 +79,17 @@ class Conservative2PLAlgorithm(BaseDeadlockAlgorithm):
         )
 
     def _resource_is_free(self, resource_id: str, ctx: AlgorithmContext) -> bool:
-        """Return True if ``resource_id`` is not held by any process."""
-        # A resource is free if its allocated count is 0. We don't have
-        # per-resource allocated counts in the context for planned resources,
-        # so we infer: if the requested resource matches and has free
-        # instances, treat as free; otherwise conservatively assume busy
-        # unless we can verify. For simplicity in this check, we rely on
-        # the engine's allocated_count for the current resource and assume
-        # other planned resources may be held.
+        """Return True if ``resource_id`` has at least one free instance."""
+        if (
+            resource_id in ctx.all_resource_instances
+            and resource_id in ctx.all_resource_allocated
+        ):
+            return (
+                ctx.all_resource_allocated[resource_id]
+                < ctx.all_resource_instances[resource_id]
+            )
         if resource_id == ctx.requested_resource_id:
             return ctx.resource_allocated_count < ctx.resource_instances
-        # For other planned resources, we cannot verify from context alone.
-        # Return True optimistically; the engine will re-evaluate on retry.
         return True
 
     def on_release(self, process_id: str, resource_id: str, tick: int) -> None:

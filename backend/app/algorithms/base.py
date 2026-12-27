@@ -62,6 +62,14 @@ class AlgorithmContext(BaseModel):
         default_factory=dict,
         description="Mapping of resource_id to its global ordering number",
     )
+    all_resource_instances: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Mapping of every resource_id to its total instance count",
+    )
+    all_resource_allocated: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Mapping of every resource_id to its currently allocated instance count",
+    )
 
 
 # Algorithm registry: name -> class

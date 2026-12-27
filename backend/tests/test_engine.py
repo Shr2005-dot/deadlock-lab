@@ -303,3 +303,86 @@ def test_timeout_abort_clears_rag_request_edge_and_wait_queue():
     assert not any(e["from"] == "P2" for e in snap.request_edges)
     # P1 must still be holding R1 at the timeout tick (tick 1)
     assert any(e["from"] == "R1" and e["to"] == "P1" for e in snap.hold_edges)
+
+
+def test_conservative_2pl_never_holds_partial_lock_set():
+    """P1 holds {R1, R2}. P2 requests FREE R3 first while needing {R3, R2}.
+    Conservative 2PL must hold P2 waiting with NOTHING held until both are free."""
+    config = SimulationConfig(
+        processes=[
+            Process(
+                id="P1", name="Transfer TX", priority=0, timestamp=1, arrival_tick=0,
+                plan=[Step(resource_id="R1", hold_ticks=2), Step(resource_id="R2", hold_ticks=2)],
+            ),
+            Process(
+                id="P2", name="Audit TX", priority=0, timestamp=2, arrival_tick=0,
+                plan=[Step(resource_id="R3", hold_ticks=1), Step(resource_id="R2", hold_ticks=1)],
+            ),
+        ],
+        resources=[
+            Resource(id="R1", name="Account DB", instances=1, order=0),
+            Resource(id="R2", name="Ledger Log", instances=1, order=0),
+            Resource(id="R3", name="Audit Cache", instances=1, order=0),
+        ],
+        algorithm=AlgorithmName.CONSERVATIVE_2PL,
+        max_ticks=20,
+        seed=42,
+    )
+    result = SimulationEngine(config).run()
+    assert result.stopped_reason == "completed"
+    assert result.total_deadlocks == 0
+
+    # Tick 0 & 1: P1 holds BOTH R1 and R2; P2 holds NOTHING and waits for R3.
+    for t in (0, 1):
+        snap = result.snapshots[t]
+        p1_held = {e["from"] for e in snap.hold_edges if e["to"] == "P1"}
+        p2_held = {e["from"] for e in snap.hold_edges if e["to"] == "P2"}
+        assert p1_held == {"R1", "R2"}
+        assert p2_held == set()
+        assert "P2" in snap.waiting_processes
+
+    # Tick 2: P1 released both; P2 now holds BOTH R3 and R2 atomically.
+    snap2 = result.snapshots[2]
+    p2_held_2 = {e["from"] for e in snap2.hold_edges if e["to"] == "P2"}
+    assert p2_held_2 == {"R2", "R3"}
+
+
+def test_havenders_request_all_and_release_on_deny_never_holds_partial():
+    """With Request All + Release on Deny, P2 requesting FREE R3 when R2 is busy
+    must abort holding nothing, then acquire {R3, R2} atomically on retry."""
+    from app.models import SimulationParams
+
+    config = SimulationConfig(
+        processes=[
+            Process(
+                id="P1", name="Mount Task", priority=0, timestamp=1, arrival_tick=0,
+                plan=[Step(resource_id="R1", hold_ticks=2), Step(resource_id="R2", hold_ticks=2)],
+            ),
+            Process(
+                id="P2", name="Sync Task", priority=0, timestamp=2, arrival_tick=0,
+                plan=[Step(resource_id="R3", hold_ticks=1), Step(resource_id="R2", hold_ticks=1)],
+            ),
+        ],
+        resources=[
+            Resource(id="R1", name="Disk", instances=1, order=0),
+            Resource(id="R2", name="Buffer", instances=1, order=0),
+            Resource(id="R3", name="Cache", instances=1, order=0),
+        ],
+        algorithm=AlgorithmName.HAVENDERS,
+        max_ticks=20,
+        seed=42,
+        params=SimulationParams(
+            havender_request_all=True,
+            havender_release_on_deny=True,
+            havender_ascending_order=False,
+        ),
+    )
+    result = SimulationEngine(config).run()
+    assert result.stopped_reason == "completed"
+    assert result.total_deadlocks == 0
+
+    snap0 = result.snapshots[0]
+    assert {e["from"] for e in snap0.hold_edges if e["to"] == "P1"} == {"R1", "R2"}
+    assert {e["from"] for e in snap0.hold_edges if e["to"] == "P2"} == set()
+    abort_evt = next(e for e in result.logs if e.process_id == "P2" and e.type == EventType.ABORT)
+    assert "R2 busy" in abort_evt.message
