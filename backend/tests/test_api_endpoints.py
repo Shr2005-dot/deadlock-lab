@@ -187,13 +187,57 @@ async def test_get_presets_returns_five(async_client):
     resp = await async_client.get("/api/presets")
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 5
+    assert len(data) == 14
     names = {p["name"] for p in data}
-    expected = {
+    expected_scenarios = {
         "print_spooler_deadlock", "vfs_inode_journal_deadlock", "vm_swap_paging_deadlock",
         "network_socket_dma_contention", "rt_kernel_preemption_starvation",
     }
-    assert names == expected
+    expected_algo_presets = {
+        "wait_die_legacy_batch",
+        "wound_wait_kernel_upgrade",
+        "no_wait_fast_cache_reads",
+        "conservative_2pl_atomic_tx",
+        "hierarchical_ordered_locks",
+        "havenders_hybrid_fs_ops",
+        "timeout_based_rpc_lease",
+        "randomized_backoff_bus_arbitration",
+        "resource_preemption_realtime_qos",
+    }
+    assert expected_scenarios.issubset(names)
+    assert expected_algo_presets.issubset(names)
+
+    # Every one of the 9 algorithms has a dedicated recommended preset
+    recommended = {p["recommended_algorithm"] for p in data if p.get("recommended_algorithm")}
+    assert recommended == {
+        "wait_die", "wound_wait", "no_wait", "conservative_2pl",
+        "hierarchical", "havenders", "timeout_based", "randomized_backoff",
+        "resource_preemption",
+    }
+
+
+@pytest.mark.asyncio
+async def test_algorithm_tailored_presets_complete_without_deadlock(async_client):
+    resp = await async_client.get("/api/presets")
+    assert resp.status_code == 200
+    algo_presets = [p for p in resp.json() if p.get("recommended_algorithm")]
+    assert len(algo_presets) == 9
+    for preset in algo_presets:
+        sim_resp = await async_client.post(
+            "/api/simulate",
+            json={
+                "processes": preset["processes"],
+                "resources": preset["resources"],
+                "algorithm": preset["recommended_algorithm"],
+                "max_ticks": preset["default_max_ticks"],
+                "seed": 42,
+                "params": preset.get("recommended_params") or {},
+            },
+        )
+        assert sim_resp.status_code == 200, preset["name"]
+        body = sim_resp.json()
+        assert body["result"]["stopped_reason"] == "completed", preset["name"]
+        assert body["metrics"]["total_deadlocks"] == 0, preset["name"]
 
 
 @pytest.mark.asyncio

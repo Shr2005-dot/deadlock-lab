@@ -320,11 +320,15 @@ export const useSimStore = create<SimState>()(
       setSeed: (seed) => set({ seed }),
 
       // Presets
-      loadPreset: (preset) => set(() => ({
+      loadPreset: (preset) => set((state) => ({
         processes: preset.processes,
         resources: preset.resources,
         maxTicks: preset.default_max_ticks,
         activePreset: preset,
+        selectedAlgorithm: preset.recommended_algorithm ?? state.selectedAlgorithm,
+        params: preset.recommended_params
+          ? { ...state.params, ...preset.recommended_params }
+          : state.params,
         // Reset playback when loading preset
         currentTick: 0,
         isPlaying: false,

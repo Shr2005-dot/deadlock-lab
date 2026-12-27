@@ -366,6 +366,8 @@ export function SimulatorPage() {
                     loadingAlgorithms={loadingAlgorithms}
                     selectedAlgorithm={selectedAlgorithm}
                     processes={processes}
+                    presets={presets}
+                    activePreset={activePreset}
                     params={params}
                     maxTicks={maxTicks}
                     seed={seed}
@@ -373,6 +375,7 @@ export function SimulatorPage() {
                     setParam={setParam}
                     setMaxTicks={setMaxTicks}
                     setSeed={setSeed}
+                    onLoadPreset={loadPreset}
                   />
                 </TabsContent>
               </CardContent>
@@ -548,8 +551,13 @@ function PresetDropdown({
                 )}
               >
                 <div className="min-w-0">
-                  <div className="font-medium capitalize text-foreground">
-                    {preset.name.replace(/_/g, " ")}
+                  <div className="font-medium capitalize text-foreground flex items-center gap-1.5 flex-wrap">
+                    <span>{preset.name.replace(/_/g, " ")}</span>
+                    {preset.recommended_algorithm && (
+                      <span className="normal-case font-medium text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                        Best for {preset.recommended_algorithm.replace(/_/g, " ")}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
                     {preset.description}
@@ -1211,6 +1219,8 @@ function AlgorithmSelectorPanel({
   loadingAlgorithms,
   selectedAlgorithm,
   processes,
+  presets,
+  activePreset,
   params,
   maxTicks,
   seed,
@@ -1218,11 +1228,14 @@ function AlgorithmSelectorPanel({
   setParam,
   setMaxTicks,
   setSeed,
+  onLoadPreset,
 }: {
   algorithms: AlgorithmInfo[];
   loadingAlgorithms?: boolean;
   selectedAlgorithm: AlgorithmName;
   processes: Process[];
+  presets: Preset[];
+  activePreset?: Preset;
   params: SimulationParams;
   maxTicks: number;
   seed?: number;
@@ -1230,8 +1243,10 @@ function AlgorithmSelectorPanel({
   setParam: <K extends keyof SimulationParams>(key: K, value: SimulationParams[K]) => void;
   setMaxTicks: (ticks: number) => void;
   setSeed: (seed?: number) => void;
+  onLoadPreset: (preset: Preset) => void;
 }) {
   const currentAlgo = algorithms.find((a) => a.name === selectedAlgorithm);
+  const bestPreset = presets.find((p) => p.recommended_algorithm === selectedAlgorithm);
 
   const algorithmOptions =
     algorithms.length > 0
@@ -1395,6 +1410,28 @@ function AlgorithmSelectorPanel({
           </div>
         )}
       </div>
+
+      {bestPreset && (
+        <div className="p-2.5 rounded-lg border border-primary/20 bg-primary/5 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[11px] font-semibold text-primary">
+              Tailored workload available
+            </div>
+            <div className="text-[11px] text-muted-foreground truncate capitalize">
+              {bestPreset.name.replace(/_/g, " ")} ({bestPreset.processes.length}P · {bestPreset.resources.length}R)
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant={activePreset?.name === bestPreset.name ? "secondary" : "default"}
+            size="sm"
+            className="h-7 px-2.5 text-[11px] shrink-0"
+            onClick={() => onLoadPreset(bestPreset)}
+          >
+            {activePreset?.name === bestPreset.name ? "Loaded" : "Load Best"}
+          </Button>
+        </div>
+      )}
 
       {paramsConfig.length > 0 && (
         <div className="space-y-3 pt-2 border-t">

@@ -186,6 +186,8 @@ export interface Preset {
   processes: Process[];
   resources: Resource[];
   default_max_ticks: number;
+  recommended_algorithm?: AlgorithmName;
+  recommended_params?: Partial<SimulationParams>;
 }
 
 // Axios instance

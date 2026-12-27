@@ -200,6 +200,17 @@ describe("presets", () => {
     expect(state().activePreset).toBeUndefined();
     expect(state().processes).toHaveLength(1);
   });
+
+  it("loadPreset applies recommended algorithm and params when provided", () => {
+    const preset = {
+      ...makePreset(),
+      recommended_algorithm: "timeout_based" as const,
+      recommended_params: { timeout: 3 },
+    };
+    state().loadPreset(preset);
+    expect(state().selectedAlgorithm).toBe("timeout_based");
+    expect(state().params.timeout).toBe(3);
+  });
 });
 
 describe("results & playback", () => {

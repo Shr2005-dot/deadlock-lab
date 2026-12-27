@@ -379,10 +379,26 @@ export function ComparePage() {
                   variant={activePreset?.name === p.name ? "default" : "outline"}
                   onClick={() => loadPreset(p)}
                   disabled={loadingPresets || running}
-                  className="h-8 text-xs px-3 capitalize"
-                  title={p.description}
+                  className="h-8 text-xs px-3 capitalize gap-1.5"
+                  title={
+                    p.recommended_algorithm
+                      ? `Best for ${p.recommended_algorithm.replace(/_/g, " ")} — ${p.description}`
+                      : p.description
+                  }
                 >
-                  {p.name.replace(/_/g, " ")}
+                  <span>{p.name.replace(/_/g, " ")}</span>
+                  {p.recommended_algorithm && (
+                    <span
+                      className={cn(
+                        "text-[10px] font-normal normal-case px-1 py-0.2 rounded",
+                        activePreset?.name === p.name
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-primary/10 text-primary"
+                      )}
+                    >
+                      {p.recommended_algorithm.replace(/_/g, " ")}
+                    </span>
+                  )}
                 </Button>
               ))}
               {loadingPresets && (

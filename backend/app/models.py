@@ -275,6 +275,8 @@ class Preset(BaseModel):
     processes: List[Process]
     resources: List[Resource]
     default_max_ticks: int = 1000
+    recommended_algorithm: Optional[AlgorithmName] = None
+    recommended_params: Optional[Dict[str, Any]] = None
 
 
 class HistorySaveRequest(BaseModel):
