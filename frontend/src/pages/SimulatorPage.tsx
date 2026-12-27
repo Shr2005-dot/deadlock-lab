@@ -309,8 +309,8 @@ export function SimulatorPage() {
         </div>
       </div>
 
-      {/* 3-Column OS Workbench: wide RAG graph center, compact side panels */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_240px] xl:grid-cols-[280px_minmax(0,1fr)_255px] gap-3">
+      {/* 3-Column OS Workbench: wide RAG graph center, balanced side panels */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] gap-3">
         {/* LEFT COLUMN: Workload & Algorithm Config */}
         <aside className="order-2 lg:order-1 min-h-[380px] lg:min-h-0 flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col">
