@@ -85,7 +85,43 @@ export function Header() {
   const { view, setView, selectedAlgorithm, processes, resources } = useSimStore();
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-gradient-to-r from-card via-card to-slate-50/90 backdrop-blur supports-[backdrop-filter]:bg-card/85 px-3 py-2 md:py-0 md:h-14 md:px-4 lg:px-5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <header className="sticky top-0 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* Course & Group Submission Header Bar */}
+      <div className="bg-slate-900 text-slate-100 border-b border-slate-800 px-3 lg:px-5 py-1.5 text-[11px] leading-snug">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span>
+              <span className="text-slate-400">Course:</span>{" "}
+              <strong className="font-semibold text-white">Operating System</strong>
+            </span>
+            <span>
+              <span className="text-slate-400">Course Code:</span>{" "}
+              <strong className="font-mono font-semibold text-blue-300">CSC-203</strong>
+            </span>
+            <span>
+              <span className="text-slate-400">Submitted to:</span>{" "}
+              <strong className="font-semibold text-white">Dr. Lubaid Ahmed</strong>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className="text-slate-400">Group Members:</span>
+            <span className="text-slate-100 font-medium">
+              Muhammad Shaffan <span className="font-mono text-slate-300">(24FA-010-SE)</span>
+            </span>
+            <span className="text-slate-500">·</span>
+            <span className="text-slate-100 font-medium">
+              Abdul Sami <span className="font-mono text-slate-300">(24FA-032-SE)</span>
+            </span>
+            <span className="text-slate-500">·</span>
+            <span className="text-slate-100 font-medium">
+              Muhammad Imran Abid <span className="font-mono text-slate-300">(24FA-039-SE)</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main App Header */}
+      <div className="border-b bg-gradient-to-r from-card via-card to-slate-50/90 backdrop-blur supports-[backdrop-filter]:bg-card/85 px-3 py-2 md:py-0 md:h-14 md:px-4 lg:px-5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4">
       {/* Row 1 (mobile) / Left (desktop): Brand Lockup + mobile active pill */}
       <div className="flex items-center justify-between gap-2 md:justify-start md:gap-3.5">
         <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0">
@@ -140,6 +176,7 @@ export function Header() {
         <span className="px-2.5 py-1 rounded-md bg-muted text-muted-foreground font-mono border tabular-nums">
           {processes.length}P · {resources.length}R
         </span>
+      </div>
       </div>
     </header>
   );
