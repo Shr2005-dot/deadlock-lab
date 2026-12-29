@@ -314,7 +314,7 @@ export function SimulatorPage() {
       </div>
 
       {/* 3-Column OS Workbench: wide RAG graph center, balanced side panels */}
-      <div className="lg:h-[calc(100vh-10rem)] lg:min-h-[580px] grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] gap-3 lg:overflow-hidden">
+      <div className="lg:h-[calc(100vh-11rem)] lg:min-h-[580px] grid grid-cols-1 lg:grid-cols-[265px_minmax(0,1fr)_295px] xl:grid-cols-[285px_minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] gap-3 lg:overflow-hidden">
         {/* LEFT COLUMN: Workload & Algorithm Config (3rd on mobile so Graph + Logs stay together first) */}
         <aside className="order-3 lg:order-1 min-h-[380px] lg:min-h-0 lg:overflow-hidden flex flex-col">
           <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">

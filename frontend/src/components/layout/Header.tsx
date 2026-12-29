@@ -87,7 +87,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       {/* Course & Group Submission Header Bar */}
-      <div className="bg-slate-900 text-slate-100 border-b border-slate-800 px-3 lg:px-5 py-1.5 text-[11px] leading-snug">
+      <div className="bg-slate-900 text-slate-100 border-b border-slate-800 px-3 lg:px-5 py-2.5 sm:py-3 text-xs leading-relaxed">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <span>
