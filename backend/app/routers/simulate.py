@@ -685,6 +685,42 @@ _presets: list[Preset] = [
         ],
         default_max_ticks=200,
     ),
+    Preset(
+        name="assignment2_q22_preemption",
+        description="CSC-203 Assignment 2, Q22: Preemptive allocation policy (breaks No Preemption). Models threads T0 (holds 2,2,1), T1 (holds 1,0,1), and T2 (requests 2,0,0) across A/B/C pools (orig. Available = 4,2,2; 1 contended slot each) so T2 preempts A from blocked T0.",
+        processes=[
+            Process(
+                id="T0",
+                name="Thread T0 (holds 2,2,1)",
+                priority=1,
+                timestamp=1,
+                arrival_tick=0,
+                plan=[Step(resource_id="A", hold_ticks=3), Step(resource_id="C", hold_ticks=2)],
+            ),
+            Process(
+                id="T1",
+                name="Thread T1 (holds 1,0,1)",
+                priority=2,
+                timestamp=2,
+                arrival_tick=0,
+                plan=[Step(resource_id="C", hold_ticks=2), Step(resource_id="B", hold_ticks=2)],
+            ),
+            Process(
+                id="T2",
+                name="Thread T2 (requests 2,0,0)",
+                priority=5,
+                timestamp=3,
+                arrival_tick=1,
+                plan=[Step(resource_id="A", hold_ticks=2)],
+            ),
+        ],
+        resources=[
+            Resource(id="A", name="Resource A (4 total, 1 contended)", instances=1, order=1),
+            Resource(id="B", name="Resource B (2 total, 1 contended)", instances=1, order=2),
+            Resource(id="C", name="Resource C (2 total, 1 contended)", instances=1, order=3),
+        ],
+        default_max_ticks=40,
+    ),
     # -----------------------------------------------------------------------
     # Algorithm-specific showcase presets (compact & presentation-ready)
     # -----------------------------------------------------------------------

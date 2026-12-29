@@ -187,11 +187,12 @@ async def test_get_presets_returns_five(async_client):
     resp = await async_client.get("/api/presets")
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 14
+    assert len(data) == 15
     names = {p["name"] for p in data}
     expected_scenarios = {
         "print_spooler_deadlock", "vfs_inode_journal_deadlock", "vm_swap_paging_deadlock",
         "network_socket_dma_contention", "rt_kernel_preemption_starvation",
+        "assignment2_q22_preemption",
     }
     expected_algo_presets = {
         "wait_die_legacy_batch",
